@@ -1,16 +1,18 @@
 export const CONTRACT_ADDRESS: `0x${string}` =
   (import.meta.env.VITE_CONTRACT_ADDRESS as `0x${string}` | undefined) ??
-  "0x0F9e290348e1500fA0800DDB89e5d770723038ef";
+  "0x86F3bE8634A0eAb3168cDBBA1cE73900DEd73d9d";
 
 export const RPC_URL = "https://studio.genlayer.com/api";
 export const CHAIN_ID = 61999;
 export const NETWORK_LABEL = "STUDIONET";
-export const EXPLORER_URL = `https://genlayer-explorer.vercel.app/contracts/${CONTRACT_ADDRESS}`;
+export const EXPLORER_URL = `https://explorer-studio.genlayer.com/address/${CONTRACT_ADDRESS}`;
 export const REPO_URL = "https://github.com/hoveiser/prophet-syndicate";
-export const LINKED_PROPHET_GRID_ADDRESS = "0x31C53838fF49168128D772625e34d3D2F7e11116";
+export const PROPHET_GRID_ADDRESS = "0x31C53838fF49168128D772625e34d3D2F7e11116";
+export const PROPHET_SENTINEL_ADDRESS = "0x3BD364D41fCa43c4a3D533eCb445C58316Cf4e17";
+export const LINKED_PROPHET_GRID_ADDRESS = PROPHET_GRID_ADDRESS;
 export const LINKED_PROPHET_GRID_URL = "https://github.com/hoveiser/prophet-grid";
 export const RUNNER_PIN = "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6";
-export const RELEASE_TAG = "studionet-v2";
+export const RELEASE_TAG = "milestone-v1";
 
 export const GEN = 1_000_000_000_000_000_000n;
 export const FULL_SCALE_BPS = 10_000n;
@@ -25,7 +27,6 @@ export const BANDS = [
 
 export type Band = (typeof BANDS)[number];
 
-/** Mirrors _derive_routing_fields in contracts/prophet_syndicate.py, integer only. */
 export const BAND_MODEL: Record<Band, { share: number; floor: number; bonusCap: number; juniorBase: number }> = {
   HIGH_CONVICTION_DEPLOYMENT: { share: 8000, floor: 250, bonusCap: 250, juniorBase: 2000 },
   BALANCED_HEDGE_ALLOCATION: { share: 5000, floor: 500, bonusCap: 250, juniorBase: 1250 },

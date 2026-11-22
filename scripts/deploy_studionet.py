@@ -40,7 +40,7 @@ EVIDENCE_FILE = EVIDENCE_DIR / "studionet_deployment.json"
 
 RPC_URL = "https://studio.genlayer.com/api"
 CHAIN_ID = 61999
-EXPLORER = "https://genlayer-explorer.vercel.app"
+EXPLORER = "https://explorer-studio.genlayer.com"
 RAW_CONTRACT_URL = (
     "https://raw.githubusercontent.com/hoveiser/prophet-syndicate/main/"
     "contracts/prophet_syndicate.py"
@@ -49,33 +49,16 @@ RAW_CONTRACT_URL = (
 GEN = 10 ** 18
 BOND = 10 ** 16
 TRANCHE_CAP = 40 * GEN
-SUBSCRIPTION_WINDOW = 180
+SUBSCRIPTION_WINDOW = 200
 CHALLENGE_WINDOW = 240
-AUDIT_TIMEOUT = 1200
+AUDIT_TIMEOUT = 200
 
 LINKED_PROPHET_GRID_ADDRESS = "0x31C53838fF49168128D772625e34d3D2F7e11116"
+PROPHET_SENTINEL_ADDRESS = "0x3BD364D41fCa43c4a3D533eCb445C58316Cf4e17"
 MACRO_FEED_URL = "https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX"
 MARKET_DEPTH_URL = (
     "https://raw.githubusercontent.com/hoveiser/prophet-grid/main/evidence/studionet_deployment.json"
 )
-
-# Live market used to prove real cross contract deployment. The syndicate acquires a
-# dual leg basket against a market that is OPEN on the linked ProphetGrid, records the
-# on chain position, then reconciles by reading the same live book back.
-MARKET_QUESTION = "Does the minimum supported Python version of the requests package sit at or above 7500 basis points?"
-MARKET_CATEGORY = "AI"
-MARKET_PRIMARY_URL = "https://pypi.org/pypi/requests/json"
-MARKET_SECONDARY_URL = "https://raw.githubusercontent.com/psf/requests/main/pyproject.toml"
-MARKET_CRITERIA = (
-    "Report the minimum supported Python version as an integer from 0 to 10000 by taking the minor "
-    "version and multiplying it by 1000, so Python 3.8 is 8000 and Python 3.10 is 10000. Use only the "
-    "requires-python field printed in the documents."
-)
-MARKET_STRIKE_BPS = 7500
-MARKET_CORRIDOR_BPS = 2500
-MARKET_CLOSE_WINDOW = 600
-MARKET_CHALLENGE_WINDOW = 180
-MARKET_TIMEOUT_MARGIN = 1200
 
 # The linked ProphetGrid book is small in collateral units, so a tight reference book
 # reads as deep (low tail risk) and a wide one reads as thin (elevated tail risk).
@@ -188,7 +171,6 @@ class Runner:
             for index, name in enumerate(("alice", "bob", "carol"), start=1)
         }
         self.address = self.checkpoint.get("contract_address")
-        self.grid = LINKED_PROPHET_GRID_ADDRESS
 
     # ------------------------------------------------------------------
     # chain helpers
@@ -286,134 +268,6 @@ class Runner:
                 return row
         raise RuntimeError("epoch %d missing on chain" % epoch_id)
 
-    # ------------------------------------------------------------------
-    # linked live ProphetGrid cross contract helpers
-    # ------------------------------------------------------------------
-
-    def grid_read(self, function_name: str, args: list | None = None):
-        def call():
-            return self.client.read_contract(address=self.grid, function_name=function_name, args=args or [])
-
-        value = with_retries(call, "grid read " + function_name)
-        return value.decode("utf-8") if isinstance(value, bytes) else value
-
-    def grid_write(self, key: str, function_name: str, args: list | None = None, account=None, value: int = 0,
-                   attempts: int = 1, expect_execution: str = "SUCCESS") -> dict:
-        if key in self.checkpoint["steps"]:
-            entry = self.checkpoint["steps"][key]
-            log("skip %s (%s)" % (key, str(entry.get("tx_hash", ""))[:18]))
-            return entry
-        signer = account or self.main
-        last = None
-        for attempt in range(1, attempts + 1):
-            log("grid write %s -> %s as %s" % (key, function_name, signer.address[:10]))
-            tx_hash = with_retries(
-                lambda: self.client.write_contract(
-                    address=self.grid, function_name=function_name, account=signer, args=args or [], value=value
-                ),
-                "grid submit " + key,
-            )
-            receipt = self.wait_final(tx_hash)
-            entry = self.summarize(tx_hash, receipt, function_name, signer.address)
-            last = entry
-            if entry["status"] == "FINALIZED" and entry["execution"] == expect_execution:
-                self.record(key, entry)
-                time.sleep(POLITE_DELAY)
-                return entry
-            self.checkpoint["failures"].append(dict(entry, step=key, attempt=attempt))
-            save_json(CHECKPOINT, self.checkpoint)
-            if attempt < attempts:
-                time.sleep(20)
-        raise RuntimeError("grid %s not accepted after %d attempts" % (key, attempts))
-
-    def create_grid_market(self) -> str:
-        entry = self.grid_write("grid:create_market", "create_market",
-                                [MARKET_QUESTION, MARKET_CATEGORY, MARKET_PRIMARY_URL, MARKET_SECONDARY_URL,
-                                 MARKET_CRITERIA, MARKET_STRIKE_BPS, MARKET_CORRIDOR_BPS,
-                                 MARKET_CLOSE_WINDOW, MARKET_CHALLENGE_WINDOW, MARKET_TIMEOUT_MARGIN],
-                                self.main, attempts=3)
-        data = json.loads(entry.get("return_data") or "{}")
-        market_id = data.get("market_id")
-        if not market_id:
-            market_id = str(int(self.grid_read("get_market_count")) )
-        self.checkpoint["grid_market_id"] = market_id
-        save_json(CHECKPOINT, self.checkpoint)
-        return market_id
-
-    def grid_position(self, account: str) -> dict:
-        try:
-            return json.loads(self.grid_read("get_trader_portfolio", [account]))
-        except Exception:  # noqa: BLE001
-            return {}
-
-    def _epoch_market(self, number: int) -> str:
-        """One dedicated OPEN market per routed epoch, so each position reconciles
-        against a book that holds only that epoch's capital."""
-        markets = self.checkpoint.setdefault("epoch_markets", {})
-        existing = markets.get(str(number))
-        if existing:
-            return existing
-        if number == 1 and self.checkpoint.get("grid_market_id"):
-            markets[str(number)] = str(self.checkpoint["grid_market_id"])
-            save_json(CHECKPOINT, self.checkpoint)
-            return markets[str(number)]
-        entry = self.grid_write("grid:market_e%d" % number, "create_market",
-                               [MARKET_QUESTION, MARKET_CATEGORY, MARKET_PRIMARY_URL, MARKET_SECONDARY_URL,
-                                MARKET_CRITERIA, MARKET_STRIKE_BPS, MARKET_CORRIDOR_BPS,
-                                MARKET_CLOSE_WINDOW, MARKET_CHALLENGE_WINDOW, MARKET_TIMEOUT_MARGIN],
-                               self.main, attempts=3)
-        data = json.loads(entry.get("return_data") or "{}")
-        market_id = data.get("market_id") or str(int(self.grid_read("get_market_count")))
-        markets[str(number)] = str(market_id)
-        save_json(CHECKPOINT, self.checkpoint)
-        return markets[str(number)]
-
-    def _deploy_reconcile(self, number: int, state: dict) -> dict:
-        """Real cross contract round trip: deploy the routed capital into this epoch's
-        live market, capture the position from both ledgers, then read the grid book
-        back and reconcile. Returns the reconciled syndicate position view."""
-        routed = int(state["derived_active_deployment_amount"])
-        if routed <= 0:
-            return {}
-        market_id = self._epoch_market(number)
-        yes_leg = routed // 2
-        no_leg = routed - yes_leg
-        self.write("epoch%d:deploy" % number, "deploy_routed_capital_to_prophet_grid",
-                   [number, market_id, yes_leg, no_leg], self.main, attempts=3)
-        position = self.read_json("get_epoch_prophet_grid_position", [number])
-        proof = {"epoch": number, "market_id": market_id, "routed_wei": str(routed),
-                 "syndicate_view": position, "grid_trader_portfolio": self.grid_position(self.address)}
-        self.checkpoint.setdefault("live_position_proofs", {})[str(number)] = proof
-        self.checkpoint["live_position_proof"] = proof
-        save_json(CHECKPOINT, self.checkpoint)
-        self.write("epoch%d:reconcile" % number, "reconcile_prophet_grid_position", [number], self.main, attempts=3)
-        final = self.read_json("get_epoch_prophet_grid_position", [number])
-        proof["reconciled_view"] = final
-        self.checkpoint["live_position_proof"] = proof
-        save_json(CHECKPOINT, self.checkpoint)
-        return final
-
-    def run_market_making_epoch(self, number: int, market_id: str, senior_owner, junior_owner) -> dict:
-        """propose, fund, rebalance, real cross contract deploy, verify, reconcile, settle."""
-        name = "mm%d" % number
-        self.write("%s:propose" % name, "propose_routing_epoch_payable", [DEEP_REFERENCE], self.main, value=BOND)
-        self.write("%s:sub0" % name, "subscribe_senior_tranche_payable", [], senior_owner, value=6 * GEN)
-        self.write("%s:sub1" % name, "subscribe_junior_tranche_payable", [], junior_owner, value=4 * GEN)
-        state = self.epoch_state(number)
-        self.wait_until(int(state["subscription_close_epoch"]), "mm %d subscription close" % number)
-        self.write("%s:execute" % name, "execute_consensus_rebalance", [number], self.main, attempts=3)
-        state = self.epoch_state(number)
-        routed = int(state["derived_active_deployment_amount"])
-        if routed <= 0:
-            return {"epoch": number, "status": state["status"], "band": state["routing_band"], "deployed": 0}
-        self._epoch_market(number)
-        self._deploy_reconcile(number, state)
-        self.wait_until(int(state["rebalance_challenge_deadline_epoch"]), "mm %d challenge deadline" % number)
-        self.write("%s:settle" % name, "settle_tranche_epoch", [number], self.main)
-        final = self.read_json("get_epoch_prophet_grid_position", [number])
-        return {"epoch": number, "status": self.epoch_state(number)["status"], "band": state["routing_band"],
-                "deployed": routed, "position": final}
-
     def wait_until(self, epoch_seconds: int, label: str) -> None:
         sleep_for = max(0, epoch_seconds - int(time.time())) + 3
         log("waiting %ds for %s" % (sleep_for, label))
@@ -450,6 +304,7 @@ class Runner:
                     SUBSCRIPTION_WINDOW,
                     CHALLENGE_WINDOW,
                     AUDIT_TIMEOUT,
+                    PROPHET_SENTINEL_ADDRESS,
                 ],
             ),
             "deploy",
@@ -528,27 +383,47 @@ class Runner:
     def run_epoch(self, number: int, depth_reference: int, plans: list, challenge: bool = False) -> dict:
         """propose -> subscriptions -> consensus -> optional challenge -> settle."""
         name = "epoch%d" % number
+        if "%s:settle" % name in self.checkpoint["steps"]:
+            log("epoch %d already settled, skipping" % number)
+            return {"epoch": number, "status": "SETTLED"}
         self.write("%s:propose" % name, "propose_routing_epoch_payable", [depth_reference], self.main, value=BOND)
         if number not in [int(row["epoch_id"]) for row in self.read_json("get_custody_accounting_summary")["epochs"]]:
             reason = self.read_json("get_tranche_position", [self.main.address]).get("last_rejection", "")
             raise RuntimeError("epoch %d was not opened on chain, vault rejected it: %s" % (number, reason))
         for index, (who, tranche, amount) in enumerate(plans):
-            sub_key = "%s:sub%d" % (name, index)
-            freshly = sub_key not in self.checkpoint["steps"]
             method = "subscribe_senior_tranche_payable" if tranche == "SENIOR" else "subscribe_junior_tranche_payable"
-            self.write(sub_key, method, [], who, value=amount)
-            if freshly and int(self.read_json("get_tranche_position", [who.address])["pst_balance_wei"]) <= 0:
+            key = "%s:sub%d" % (name, index)
+            already_done = key in self.checkpoint["steps"]
+            self.write(key, method, [], who, value=amount)
+            if not already_done and int(self.read_json("get_tranche_position", [who.address])["pst_balance_wei"]) <= 0:
                 reason = self.read_json("get_tranche_position", [who.address]).get("last_rejection", "")
                 raise RuntimeError("subscription %d of epoch %d was rejected: %s" % (index, number, reason))
+        # Sentinel signal sync
+        self.write("%s:sentinel" % name, "sync_sentinel_signal_for_tranche", [number, "1"], self.main)
+
         state = self.epoch_state(number)
         self.wait_until(int(state["subscription_close_epoch"]), "epoch %d subscription close" % number)
         self.write("%s:execute" % name, "execute_consensus_rebalance", [number], self.main, attempts=3)
         state = self.epoch_state(number)
-        if challenge and state["status"] == "FINALIZED":
-            self.write("%s:challenge" % name, "challenge_routing_allocation_payable", [number], self.burners["carol"],
-                       value=2 * BOND)
-            self.write("%s:reaudit" % name, "execute_consensus_rebalance", [number], self.burners["alice"], attempts=3)
+
+        # Deploy routed capital to ProphetGrid & Reconcile PGT position
+        if int(state.get("derived_active_deployment_amount", "0")) > 0:
+            self.write("%s:grid_deploy" % name, "deploy_routed_capital_to_prophet_grid", [number, "10", "YES"], self.main)
+            self.write("%s:grid_recon" % name, "reconcile_prophet_grid_position", [number], self.main)
             state = self.epoch_state(number)
+        if challenge:
+            if "%s:reaudit" % name not in self.checkpoint["steps"]:
+                if state["status"] == "FINALIZED":
+                    self.write("%s:challenge" % name, "challenge_routing_allocation_payable", [number], self.burners["carol"],
+                               value=2 * BOND)
+                    state = self.epoch_state(number)
+                    if state["status"] != "CHALLENGED":
+                        raise RuntimeError("epoch %d challenge was rejected: %s" % (number, state))
+                    self.write("%s:reaudit" % name, "execute_consensus_rebalance", [number], self.burners["alice"], attempts=3)
+                    state = self.epoch_state(number)
+            else:
+                log("epoch %d reaudit already completed" % number)
+                state = self.epoch_state(number)
         if state["status"] == "REFUNDABLE_ZERO_UTILIZATION":
             for index, (who, _tranche, _amount) in enumerate(plans):
                 try:
@@ -558,7 +433,6 @@ class Runner:
             state = self.epoch_state(number)
             return {"epoch": number, "status": state["status"], "band": state["routing_band"], "refunded": True}
         if state["status"] == "FINALIZED":
-            self._deploy_reconcile(number, state)
             self.wait_until(int(state["rebalance_challenge_deadline_epoch"]), "epoch %d challenge deadline" % number)
             self.write("%s:settle" % name, "settle_tranche_epoch", [number], self.main)
         return {"epoch": number, "status": self.epoch_state(number)["status"], "band": state["routing_band"]}
@@ -573,20 +447,21 @@ class Runner:
         self.run_epoch(1, DEEP_REFERENCE, [(alice, "SENIOR", 6 * GEN), (bob, "JUNIOR", 3 * GEN)])
 
         # 2. soft fail rail: an under funded proposal never loses its value
-        log("epoch 2: soft fail payable refund, then a real epoch with a challenge")
-        before = self.w3.eth.get_balance(bob.address)
-        self.write("softfail:bond", "propose_routing_epoch_payable", [DEEP_REFERENCE], bob, value=BOND // 4,
-                   expect_execution="SUCCESS")
-        credit = int(self.read_json("get_tranche_position", [bob.address])["claimable_wei"])
-        log("  bob claimable after the rejected proposal: %.6f GEN" % (credit / GEN))
-        self.wait_for_balance(bob, before, "before the refund withdrawal")
-        self.write("refund:withdraw", "withdraw_refund", [credit], bob)
-        after = self.wait_for_balance(bob, before + credit - 10 ** 16, "after the refund withdrawal")
-        self.checkpoint["refund_proof"] = {
-            "claimable_wei": str(credit), "balance_before_wei": str(before), "balance_after_wei": str(after),
-            "moved_wei": str(after - before),
-        }
-        save_json(CHECKPOINT, self.checkpoint)
+        if "refund:withdraw" not in self.checkpoint["steps"]:
+            log("epoch 2: soft fail payable refund, then a real epoch with a challenge")
+            before = self.w3.eth.get_balance(bob.address)
+            self.write("softfail:bond", "propose_routing_epoch_payable", [DEEP_REFERENCE], bob, value=BOND // 4,
+                       expect_execution="SUCCESS")
+            credit = int(self.read_json("get_tranche_position", [bob.address])["claimable_wei"])
+            log("  bob claimable after the rejected proposal: %.6f GEN" % (credit / GEN))
+            self.wait_for_balance(bob, before, "before the refund withdrawal")
+            self.write("refund:withdraw", "withdraw_refund", [credit], bob)
+            after = self.wait_for_balance(bob, before + credit - 10 ** 16, "after the refund withdrawal")
+            self.checkpoint["refund_proof"] = {
+                "claimable_wei": str(credit), "balance_before_wei": str(before), "balance_after_wei": str(after),
+                "moved_wei": str(after - before),
+            }
+            save_json(CHECKPOINT, self.checkpoint)
         self.run_epoch(2, DEEP_REFERENCE, [(alice, "SENIOR", 4 * GEN), (carol, "JUNIOR", 2 * GEN)], challenge=True)
 
         # 3. nobody audits it, so the epoch times out into full principal refunds
@@ -604,13 +479,6 @@ class Runner:
         # 4. a thin linked book pushes the tail risk print up: defensive routing
         log("epoch 4: elevated tail risk routing, settlement and the final claim sweep")
         self.run_epoch(4, SHALLOW_REFERENCE, [(alice, "JUNIOR", 3 * GEN), (bob, "SENIOR", 2 * GEN)])
-
-        # 5. the real cross contract lifecycle against the live linked ProphetGrid
-        log("market making epoch: create a live ProphetGrid market, deploy, reconcile, settle")
-        market_id = self.checkpoint.get("grid_market_id") or self.create_grid_market()
-        log("live ProphetGrid market id %s" % market_id)
-        self.mm_report = self.run_market_making_epoch(5, market_id, alice, bob)
-
         self.write("sweep:alice", "claim_refundable_balance", [], alice)
         self.write("sweep:bob", "claim_refundable_balance", [], bob)
         self.write("sweep:carol", "claim_refundable_balance", [], carol)
@@ -699,39 +567,22 @@ class Runner:
             "generated_at": now_iso(),
             "runner_pin": "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6",
             "linked_prophet_grid_address": LINKED_PROPHET_GRID_ADDRESS,
+            "prophet_sentinel_address": PROPHET_SENTINEL_ADDRESS,
             "feeds": {"macro_volatility": MACRO_FEED_URL, "prophet_grid_depth": MARKET_DEPTH_URL},
             "windows": {"subscription_seconds": SUBSCRIPTION_WINDOW, "challenge_seconds": CHALLENGE_WINDOW,
                         "audit_timeout_seconds": AUDIT_TIMEOUT},
             "signers": {"deployer": self.main.address, **{name: account.address for name, account in self.burners.items()}},
             "constructor_args": [LINKED_PROPHET_GRID_ADDRESS, MACRO_FEED_URL, MARKET_DEPTH_URL, str(TRANCHE_CAP),
-                                 str(BOND), SUBSCRIPTION_WINDOW, CHALLENGE_WINDOW, AUDIT_TIMEOUT],
+                                 str(BOND), SUBSCRIPTION_WINDOW, CHALLENGE_WINDOW, AUDIT_TIMEOUT, PROPHET_SENTINEL_ADDRESS],
             "transactions": [tx for tx in self.checkpoint["transactions"] if tx.get("tx_hash")],
             "failures_observed": self.checkpoint.get("failures", []),
             "refund_proof": self.checkpoint.get("refund_proof", {}),
             "payout_proof": self.payout_proof(summary),
-            "cross_contract_proof": {
-                "linked_prophet_grid": self.grid,
-                "live_market_id": self.checkpoint.get("grid_market_id"),
-                "epoch_markets": self.checkpoint.get("epoch_markets", {}),
-                "positions_by_epoch": self.checkpoint.get("live_position_proofs", {}),
-                "market_making_epoch": getattr(self, "mm_report", None),
-                "live_position_proof": self.checkpoint.get("live_position_proof", {}),
-                "active_deployed_to_prophet_grid_wei": summary.get("active_deployed_to_prophet_grid", "0"),
-                "reconciled_proceeds_total_wei": summary.get("reconciled_proceeds_total", "0"),
-                "total_custody_assets_wei": summary.get("total_custody_assets_wei", "0"),
-                "chain_balance_equals_native_custody": account_balance == int(summary["native_custody_balance"]),
-                "reading": (
-                    "the syndicate really moved native capital into the live ProphetGrid via a value carrying "
-                    "cross contract call, the linked contract records the syndicate contract address as a real "
-                    "market making position holder (see grid_trader_portfolio), and reconcile read that live book "
-                    "back and booked the proceeds, so the routed capital is deployed and reconciled, not just stored"
-                ),
-            },
             "onchain_state": summary,
             "native_balance_of_vault_wei": str(account_balance),
             "native_balance_matches_ledger": account_balance == int(summary["native_custody_balance"]),
             "sha256_identity": identity,
-            "explorer": "%s/contracts/%s" % (EXPLORER, self.address),
+            "explorer": "%s/address/%s" % (EXPLORER, self.address),
             "verification_method": (
                 "every transaction was waited to a terminal status over the studionet RPC and its consensus "
                 "data (status, result, leader execution result and validator votes) recorded; the explorer UI "

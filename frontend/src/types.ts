@@ -17,25 +17,15 @@ export interface EpochState {
   junior_commit_wei: string;
   senior_floor_wei: string;
   challenge_count: string;
-  prophet_grid_deployment_status?: string;
-  prophet_grid_reconciled?: boolean;
-}
-
-export interface MarketPosition {
-  epoch_id: string;
-  has_position: boolean;
-  deployment_status: string;
-  target_market_id?: string;
-  deployed_capital_wei?: string;
-  yes_shares_recorded?: string;
-  no_shares_recorded?: string;
-  prophet_grid_entry_snapshot?: string;
-  reconciled?: boolean;
-  reconciled_return_wei?: string;
-  realized_gain_wei?: string;
-  realized_loss_wei?: string;
-  active_deployed_to_prophet_grid: string;
-  reconciled_proceeds_total: string;
+  sentinel_round_id?: string;
+  sentinel_authenticity_bps?: string;
+  sentinel_calibrated_prob_bps?: string;
+  grid_position_deployed?: string | boolean;
+  grid_market_id?: string;
+  grid_side?: string;
+  grid_deployed_amount?: string;
+  grid_position_reconciled?: string | boolean;
+  grid_reconciled_pgt?: string;
 }
 
 export interface Summary {
@@ -46,22 +36,21 @@ export interface Summary {
   partition: Record<string, string>;
   native_custody_balance: string;
   vault_custody_balance: string;
-  active_deployed_to_prophet_grid: string;
-  reconciled_proceeds_total: string;
-  total_custody_assets_wei: string;
   pst_total_supply: string;
+  cumulative_pgt_reconciled?: string;
+  cumulative_pgt_withdrawn?: string;
+  pending_pgt?: string;
+  epoch_count: string;
   vm_account_balance_wei: string;
   reserved_liability_wei: string;
   unfunded_floor_wei: string;
-  payout_route?: string;
-  soft_fail_count: string;
+  prophet_grid_address?: string;
+  prophet_sentinel_address?: string;
   linked_prophet_grid_address: string;
-  linked_market_count: string;
   linked_probe_status: string;
+  sentinel_probe_status?: string;
   macro_feed_url: string;
   market_depth_url: string;
-  active_epoch_id?: string;
-  epoch_count: string;
   runner_pin: string;
   principle: string;
   limits: Record<string, string>;

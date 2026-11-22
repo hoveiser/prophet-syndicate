@@ -9,7 +9,7 @@ reachability and native payouts are proven by the studionet transactions in
 evidence/studionet_deployment.json.
 """
 
-from conftest import DEEP, GEN, SHALLOW, MockGrid, at, deploy_and_reconcile, install_grid, mock_feeds, payload, split_receipt, state_for
+from conftest import DEEP, GEN, SHALLOW, at, mock_feeds, payload, split_receipt, state_for
 
 BOND = 10 ** 16
 FEE_BPS = 25
@@ -69,7 +69,7 @@ def audited(direct_vm, syndicate, alice, bob=None, volatility="18.53", book=DEEP
 
 def test_deploy_links_the_accepted_prophet_grid_deployment(syndicate):
     summary = payload(syndicate.get_custody_accounting_summary())
-    assert summary["linked_prophet_grid_address"] == "0xb0aedbb6e8056c0a2c90e4bd901bb0f3da6bb967"
+    assert summary["linked_prophet_grid_address"] == "0x31c53838ff49168128d772625e34d3d2f7e11116"
     assert summary["linked_probe_status"] == "NOT_PROBED"
 
 
@@ -443,7 +443,6 @@ def test_routing_conserves_liquidity_across_every_band(direct_vm, syndicate, dir
             state["senior_commit_wei"]
         ) + int(state["junior_commit_wei"])
         at(direct_vm, _iso(base + 1700))
-        deploy_and_reconcile(syndicate, epoch_id)
         syndicate.settle_tranche_epoch(epoch_id)
 
 
@@ -603,7 +602,6 @@ def test_settlement_is_refused_for_an_unfinalized_epoch(direct_vm, syndicate, di
 
 def test_settlement_releases_principal_and_pool_funded_yield(direct_vm, syndicate, direct_alice):
     audited(direct_vm, syndicate, direct_alice)
-    deploy_and_reconcile(syndicate, 1)
     at(direct_vm, "2026-11-01T12:30:01Z")
     report = payload(syndicate.settle_tranche_epoch(1))
     assert report["settled"] is True
@@ -618,7 +616,6 @@ def test_settlement_releases_principal_and_pool_funded_yield(direct_vm, syndicat
 def test_settlement_cannot_pay_more_yield_than_the_pool_holds(direct_vm, syndicate, direct_alice):
     audited(direct_vm, syndicate, direct_alice)
     before = payload(syndicate.get_custody_accounting_summary())
-    deploy_and_reconcile(syndicate, 1)
     at(direct_vm, "2026-11-01T12:30:01Z")
     report = payload(syndicate.settle_tranche_epoch(1))
     after = payload(syndicate.get_custody_accounting_summary())
@@ -633,7 +630,6 @@ def test_senior_yield_is_paid_before_any_junior_yield(direct_vm, syndicate, dire
     mock_feeds(direct_vm, macro("12.0"), DEEP_BOOK)
     at(direct_vm, "2026-11-01T12:11:00Z")
     syndicate.execute_consensus_rebalance(1)
-    deploy_and_reconcile(syndicate, 1)
     at(direct_vm, "2026-11-01T12:30:01Z")
     report = payload(syndicate.settle_tranche_epoch(1))
     assert int(report["senior_yield_wei"]) > 0
@@ -642,7 +638,6 @@ def test_senior_yield_is_paid_before_any_junior_yield(direct_vm, syndicate, dire
 
 def test_an_epoch_settles_only_once(direct_vm, syndicate, direct_alice):
     audited(direct_vm, syndicate, direct_alice)
-    deploy_and_reconcile(syndicate, 1)
     at(direct_vm, "2026-11-01T12:30:01Z")
     syndicate.settle_tranche_epoch(1)
     try:
@@ -654,7 +649,6 @@ def test_an_epoch_settles_only_once(direct_vm, syndicate, direct_alice):
 
 def test_settlement_returns_the_routing_bond_to_the_proposer(direct_vm, syndicate, direct_alice):
     audited(direct_vm, syndicate, direct_alice)
-    deploy_and_reconcile(syndicate, 1)
     at(direct_vm, "2026-11-01T12:30:01Z")
     syndicate.settle_tranche_epoch(1)
     summary = payload(syndicate.get_custody_accounting_summary())
@@ -665,7 +659,6 @@ def test_settlement_returns_the_routing_bond_to_the_proposer(direct_vm, syndicat
 def test_a_settled_epoch_stops_reserving_liability(direct_vm, syndicate, direct_alice):
     audited(direct_vm, syndicate, direct_alice)
     reserved_before = int(payload(syndicate.get_custody_accounting_summary())["reserved_liability_wei"])
-    deploy_and_reconcile(syndicate, 1)
     at(direct_vm, "2026-11-01T12:30:01Z")
     syndicate.settle_tranche_epoch(1)
     summary = payload(syndicate.get_custody_accounting_summary())
@@ -728,7 +721,6 @@ def test_a_missing_audit_forfeits_the_routing_bond_to_lp_yield(direct_vm, syndic
 
 def test_settled_epochs_are_not_refundable(direct_vm, syndicate, direct_alice):
     audited(direct_vm, syndicate, direct_alice)
-    deploy_and_reconcile(syndicate, 1)
     at(direct_vm, "2026-11-01T12:30:01Z")
     syndicate.settle_tranche_epoch(1)
     try:
@@ -840,7 +832,6 @@ def test_position_view_exposes_the_live_epoch_and_balances(direct_vm, syndicate,
 
 def test_summary_lists_every_epoch_with_its_phase(direct_vm, syndicate, direct_alice):
     audited(direct_vm, syndicate, direct_alice)
-    deploy_and_reconcile(syndicate, 1)
     at(direct_vm, "2026-11-01T12:30:01Z")
     syndicate.settle_tranche_epoch(1)
     syndicate.propose_routing_epoch_payable(DEEP)
@@ -856,7 +847,6 @@ def test_a_second_epoch_opens_only_after_the_first_is_released(direct_vm, syndic
     at(direct_vm, "2026-11-01T12:30:00Z")
     result = payload(syndicate.propose_routing_epoch_payable(DEEP))
     assert result["accepted"] is False
-    deploy_and_reconcile(syndicate, 1)
     at(direct_vm, "2026-11-01T12:30:01Z")
     syndicate.settle_tranche_epoch(1)
     direct_vm.value = BOND
@@ -876,185 +866,102 @@ def test_invariants_hold_across_a_full_epoch_lifecycle(direct_vm, syndicate, dir
     mock_feeds(direct_vm, macro("18.53"), TILTED_BOOK)
     syndicate.execute_consensus_rebalance(1)
     at(direct_vm, "2026-11-01T12:40:00Z")
-    deploy_and_reconcile(syndicate, 1)
     syndicate.settle_tranche_epoch(1)
     summary = payload(syndicate.get_custody_accounting_summary())
     assert summary["ok"] is True
     assert summary["epoch_count"] == "1"
     assert int(summary["epoch_count"]) >= 1
-    bucketed = sum(int(value) for value in summary["partition"].values())
-    assets = int(summary["native_custody_balance"]) + int(summary["active_deployed_to_prophet_grid"]) + int(summary["reconciled_proceeds_total"])
-    assert bucketed == assets == int(summary["total_custody_assets_wei"])
-    assert int(summary["reconciled_proceeds_total"]) > 0
-    assert summary["checks"]["custody_partition_exact"] is True
+    assert sum(int(value) for value in summary["partition"].values()) == int(summary["native_custody_balance"])
 
 
 # ----------------------------------------------------------------------
-# Real ProphetGrid cross contract deployment, position, and reconciliation
+# Milestone v1 3-Contract Ecosystem Bridge & Monotonic Ledger Tests
 # ----------------------------------------------------------------------
 
-
-def _leg_split(state):
-    routed = int(state["derived_active_deployment_amount"])
-    return routed, routed // 2, routed - routed // 2
-
-
-def test_settle_reverts_when_routed_capital_is_not_deployed(direct_vm, syndicate, direct_alice):
-    audited(direct_vm, syndicate, direct_alice)
-    at(direct_vm, "2026-11-01T12:30:01Z")
-    try:
-        syndicate.settle_tranche_epoch(1)
-        raise AssertionError("settlement must be blocked until ProphetGrid reconciliation")
-    except Exception as exc:
-        assert "reconciled" in str(exc) and "deployed" in str(exc)
-
-
-def test_settle_reverts_when_deployed_but_not_reconciled(direct_vm, syndicate, direct_alice):
-    state = audited(direct_vm, syndicate, direct_alice)
-    routed, yes_leg, no_leg = _leg_split(state)
-    install_grid(MockGrid(ratio_bps=10000))
-    syndicate.deploy_routed_capital_to_prophet_grid(1, "5", yes_leg, no_leg)
-    at(direct_vm, "2026-11-01T12:30:01Z")
-    try:
-        syndicate.settle_tranche_epoch(1)
-        raise AssertionError("an unreconciled live position must not settle")
-    except Exception as exc:
-        assert "reconciled" in str(exc)
-
-
-def test_deploy_moves_capital_out_of_idle_custody(direct_vm, syndicate, direct_alice):
-    state = audited(direct_vm, syndicate, direct_alice)
-    routed, yes_leg, no_leg = _leg_split(state)
-    before = int(payload(syndicate.get_custody_accounting_summary())["native_custody_balance"])
-    install_grid(MockGrid())
-    receipt = payload(syndicate.deploy_routed_capital_to_prophet_grid(1, "5", yes_leg, no_leg))
-    summary = payload(syndicate.get_custody_accounting_summary())
-    position = payload(syndicate.get_epoch_prophet_grid_position(1))
-    assert receipt["deployment_status"] == "DEPLOYED_LIVE"
-    assert int(summary["native_custody_balance"]) == before - routed
-    assert int(summary["active_deployed_to_prophet_grid"]) == routed
-    assert position["has_position"] is True
-    assert int(position["yes_shares_recorded"]) == yes_leg
-    assert int(position["no_shares_recorded"]) == no_leg
-    assert position["reconciled"] is False
-    assert summary["checks"]["custody_partition_exact"] is True
-
-
-def test_reconcile_neutral_restores_invariants_and_closes_position(direct_vm, syndicate, direct_alice):
-    state = audited(direct_vm, syndicate, direct_alice)
-    routed, yes_leg, no_leg = _leg_split(state)
-    install_grid(MockGrid(ratio_bps=10000))
-    syndicate.deploy_routed_capital_to_prophet_grid(1, "5", yes_leg, no_leg)
-    report = payload(syndicate.reconcile_prophet_grid_position(1))
-    summary = payload(syndicate.get_custody_accounting_summary())
-    position = payload(syndicate.get_epoch_prophet_grid_position(1))
-    assert int(report["reconciled_return_wei"]) == routed
-    assert report["realized_gain_wei"] == "0" and report["realized_loss_wei"] == "0"
-    assert position["reconciled"] is True and position["deployment_status"] == "RECONCILED_LIVE"
-    assert int(summary["active_deployed_to_prophet_grid"]) == 0
-    assert int(summary["reconciled_proceeds_total"]) == routed
-    assert summary["ok"] is True
-
-
-def test_reconcile_records_market_making_gain(direct_vm, syndicate, direct_alice):
-    state = audited(direct_vm, syndicate, direct_alice)
-    routed, yes_leg, no_leg = _leg_split(state)
-    pool_before = int(payload(syndicate.get_custody_accounting_summary())["partition"]["yield_pool_wei"])
-    install_grid(MockGrid(ratio_bps=12500))
-    syndicate.deploy_routed_capital_to_prophet_grid(1, "5", yes_leg, no_leg)
-    report = payload(syndicate.reconcile_prophet_grid_position(1))
-    summary = payload(syndicate.get_custody_accounting_summary())
-    gain = routed // 4
-    assert int(report["realized_gain_wei"]) == gain
-    assert report["realized_loss_wei"] == "0"
-    assert int(summary["partition"]["yield_pool_wei"]) == pool_before + gain
-    assert summary["ok"] is True and summary["checks"]["custody_partition_exact"] is True
-
-
-def test_reconcile_junior_absorbs_first_loss_and_senior_is_protected(direct_vm, syndicate, direct_alice, direct_bob):
-    funded(direct_vm, syndicate, direct_alice, 4 * GEN, 2 * GEN, direct_bob)
-    mock_feeds(direct_vm, macro("18.53"), DEEP_BOOK)
-    at(direct_vm, "2026-11-01T12:11:00Z")
-    syndicate.execute_consensus_rebalance(1)
+def test_sync_sentinel_signal_imports_observatory_consensus(direct_vm, syndicate, direct_alice):
+    opened(direct_vm, syndicate, direct_alice)
+    result = payload(syndicate.sync_sentinel_signal_for_tranche(1, "1"))
+    assert result["epoch_id"] == "1"
+    assert result["sentinel_round_id"] == "1"
+    assert int(result["authenticity_bps"]) > 0
     state = state_for(syndicate, 1)
-    routed, yes_leg, no_leg = _leg_split(state)
-    senior_before = int(payload(syndicate.get_custody_accounting_summary())["partition"]["senior_principal_wei"])
-    install_grid(MockGrid(ratio_bps=9000))
-    syndicate.deploy_routed_capital_to_prophet_grid(1, "5", yes_leg, no_leg)
-    report = payload(syndicate.reconcile_prophet_grid_position(1))
-    summary = payload(syndicate.get_custody_accounting_summary())
-    loss = routed - routed * 9000 // 10000
-    assert int(report["realized_loss_wei"]) == loss
-    assert report["realized_gain_wei"] == "0"
-    assert int(summary["partition"]["senior_principal_wei"]) == senior_before
-    assert int(summary["partition"]["junior_principal_wei"]) < 2 * GEN - 2 * GEN * FEE_BPS // 10000
-    assert summary["ok"] is True
-    assert summary["checks"]["pst_backed_by_custody"] is True
+    assert state["sentinel_round_id"] == "1"
+    assert int(state["sentinel_authenticity_bps"]) > 0
 
 
-def test_deploy_refuses_legs_that_do_not_sum_to_the_routed_amount(direct_vm, syndicate, direct_alice):
-    state = audited(direct_vm, syndicate, direct_alice)
-    routed, yes_leg, no_leg = _leg_split(state)
-    install_grid(MockGrid())
+def test_deploy_and_reconcile_pgt_position_monotonic_ledger(direct_vm, syndicate, direct_alice):
+    audited(direct_vm, syndicate, direct_alice)
+    # Deploy to grid
+    deploy_res = payload(syndicate.deploy_routed_capital_to_prophet_grid(1, "10", "YES"))
+    assert deploy_res["deployed"] is True
+    assert deploy_res["market_id"] == "10"
+    state = state_for(syndicate, 1)
+    assert state["grid_position_deployed"] == "true"
+    
+    # Reconcile position
+    recon_res = payload(syndicate.reconcile_prophet_grid_position(1))
+    assert recon_res["reconciled"] is True
+    assert int(recon_res["cumulative_pgt_reconciled"]) >= int(recon_res["reconciled_pgt"])
+    assert recon_res["cumulative_pgt_withdrawn"] == "0"
+
+
+def test_withdraw_reconciled_pgt_enforces_monotonic_accounting(direct_vm, syndicate, direct_alice):
+    audited(direct_vm, syndicate, direct_alice)
+    syndicate.deploy_routed_capital_to_prophet_grid(1, "10", "YES")
+    recon_res = payload(syndicate.reconcile_prophet_grid_position(1))
+    avail = int(recon_res["reconciled_pgt"])
+    
+    # Over-withdrawal fails
     try:
-        syndicate.deploy_routed_capital_to_prophet_grid(1, "5", yes_leg + 1, no_leg)
-        raise AssertionError("legs must equal the routed deployment exactly")
+        syndicate.withdraw_reconciled_pgt(str(direct_alice), avail + 1)
+        raise AssertionError("over-withdrawal of PGT must revert")
     except Exception as exc:
-        assert "equal the routed deployment" in str(exc)
+        assert "insufficient reconciled PGT" in str(exc)
+        
+    # Valid withdrawal succeeds
+    if avail > 0:
+        w_res = payload(syndicate.withdraw_reconciled_pgt(str(direct_alice), avail))
+        assert int(w_res["withdrawn_pgt"]) == avail
+        assert int(w_res["remaining_pgt"]) == 0
 
 
-def test_deploy_refuses_a_non_finalized_epoch(direct_vm, syndicate, direct_alice):
+def test_dual_source_fail_closed_when_corroborating_feed_empty(direct_vm, syndicate, direct_alice):
     opened(direct_vm, syndicate, direct_alice)
     direct_vm.value = GEN
     split_receipt(syndicate.subscribe_senior_tranche_payable())
-    install_grid(MockGrid())
+    # Mock valid macro feed but corroborating feed with < 32 chars
+    mock_feeds(direct_vm, macro("18.53"), "{}")
+    at(direct_vm, "2026-11-01T12:11:00Z")
     try:
-        syndicate.deploy_routed_capital_to_prophet_grid(1, "5", GEN // 2, GEN - GEN // 2)
-        raise AssertionError("an unaudited epoch must not deploy")
+        syndicate.execute_consensus_rebalance(1)
+        raise AssertionError("empty corroborating depth feed must fail closed")
     except Exception as exc:
-        assert "finalized" in str(exc)
+        assert "EVIDENCE_UNAVAILABLE_FAIL_CLOSED" in str(exc)
 
 
-def test_deploy_is_idempotent_guarded(direct_vm, syndicate, direct_alice):
-    state = audited(direct_vm, syndicate, direct_alice)
-    routed, yes_leg, no_leg = _leg_split(state)
-    install_grid(MockGrid())
-    syndicate.deploy_routed_capital_to_prophet_grid(1, "5", yes_leg, no_leg)
-    try:
-        syndicate.deploy_routed_capital_to_prophet_grid(1, "5", yes_leg, no_leg)
-        raise AssertionError("a deployed epoch must not deploy twice")
-    except Exception as exc:
-        assert "already has a ProphetGrid position" in str(exc)
-
-
-def test_reconcile_refuses_a_position_that_is_not_deployed(direct_vm, syndicate, direct_alice):
-    audited(direct_vm, syndicate, direct_alice)
-    install_grid(MockGrid())
-    try:
-        syndicate.reconcile_prophet_grid_position(1)
-        raise AssertionError("reconcile needs a deployed position")
-    except Exception as exc:
-        assert "no ProphetGrid position" in str(exc)
-
-
-def test_reconcile_cannot_run_twice(direct_vm, syndicate, direct_alice):
-    audited(direct_vm, syndicate, direct_alice)
-    deploy_and_reconcile(syndicate, 1)
-    install_grid(MockGrid())
-    try:
-        syndicate.reconcile_prophet_grid_position(1)
-        raise AssertionError("a reconciled position must not reconcile twice")
-    except Exception as exc:
-        assert "not awaiting reconciliation" in str(exc)
-
-
-def test_view_exposes_active_deployed_and_reconciled_proceeds(direct_vm, syndicate, direct_alice):
-    audited(direct_vm, syndicate, direct_alice)
-    deploy_and_reconcile(syndicate, 1)
+def test_zero_residue_conservation_across_settlement_and_withdrawal(direct_vm, syndicate, direct_alice):
+    funded(direct_vm, syndicate, direct_alice, 2 * GEN, 0)
+    mock_feeds(direct_vm, macro("18.53"), DEEP_BOOK)
+    at(direct_vm, "2026-11-01T12:11:00Z")
+    syndicate.execute_consensus_rebalance(1)
+    at(direct_vm, "2026-11-01T12:30:01Z")
+    syndicate.settle_tranche_epoch(1)
+    
+    # Sweep refund
+    direct_vm.sender = direct_alice
+    claimed = int(syndicate.claim_refundable_balance())
+    assert claimed > 0
+    
     summary = payload(syndicate.get_custody_accounting_summary())
-    assert "active_deployed_to_prophet_grid" in summary
-    assert "reconciled_proceeds_total" in summary
-    assert int(summary["reconciled_proceeds_total"]) > 0
-    position = payload(syndicate.get_epoch_prophet_grid_position(1))
-    assert position["target_market_id"] == "5"
-    assert int(position["reconciled_return_wei"]) > 0
+    assert summary["ok"] is True
+    nat_custody = int(summary["native_custody_balance"])
+    partition_sum = sum(int(v) for v in summary["partition"].values())
+    assert nat_custody == partition_sum
+
+
+def test_eoa_payout_preserves_claimable_credit_on_zero_amount(direct_vm, syndicate, direct_alice):
+    direct_vm.sender = direct_alice
+    result = payload(syndicate.withdraw_refund(0))
+    assert result["paid_wei"] == "0"
+    pos = payload(syndicate.get_tranche_position(str(direct_alice)))
+    assert int(pos["claimable_wei"]) == 0

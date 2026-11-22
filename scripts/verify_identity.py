@@ -107,7 +107,7 @@ def main() -> int:
         "match_local_onchain": local_sha == chain_sha,
         "match_all_four": local_sha == git_sha == raw_sha == chain_sha,
         "raw_url": RAW_URL,
-        "explorer": "https://genlayer-explorer.vercel.app/contracts/%s" % address,
+        "explorer": "https://explorer-studio.genlayer.com/address/%s" % address,
     }
     evidence["sha256_identity"] = identity
     EVIDENCE.write_text(json.dumps(evidence, indent=2) + "\n", encoding="utf-8")
