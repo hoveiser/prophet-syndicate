@@ -1043,12 +1043,16 @@
   "sha256_identity": {
     "local_lf_sha256": "019652fa67c39981617b2fc3ce9563dca50c93ec91dfc65b5e3a264b17cf3778",
     "local_lf_bytes": 37425,
-    "git_blob_sha256": "19cf3365a30f489f30aad07f911caf39aaedda39dd37267deb987f800d7ec71e",
-    "github_raw_sha256": "19cf3365a30f489f30aad07f911caf39aaedda39dd37267deb987f800d7ec71e",
+    "git_blob_sha256": "019652fa67c39981617b2fc3ce9563dca50c93ec91dfc65b5e3a264b17cf3778",
+    "github_raw_sha256": "019652fa67c39981617b2fc3ce9563dca50c93ec91dfc65b5e3a264b17cf3778",
     "onchain_sha256": "019652fa67c39981617b2fc3ce9563dca50c93ec91dfc65b5e3a264b17cf3778",
     "onchain_bytes": 37425,
+    "match_local_git": true,
+    "match_local_raw": true,
     "match_local_onchain": true,
-    "match_all_four": false
+    "match_all_four": true,
+    "raw_url": "https://raw.githubusercontent.com/hoveiser/prophet-syndicate/main/contracts/prophet_syndicate.py",
+    "explorer": "https://explorer-studio.genlayer.com/address/0x47Bf505568DF6f9A51574Fc8b7e119c9e85c9599"
   },
   "explorer": "https://explorer-studio.genlayer.com/address/0x47Bf505568DF6f9A51574Fc8b7e119c9e85c9599"
 }
