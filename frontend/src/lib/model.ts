@@ -42,46 +42,75 @@ export function bandForTail(tailBps: number): Band {
   return "CORRELATION_FREEZE_WITHDRAWAL";
 }
 
-export interface RoutingModel {
+export interface SentinelRoutingPreview {
+  volRegimeBps: number;
   band: Band;
-  deployment: bigint;
-  reserve: bigint;
+  routingMode: string;
+  routedSide: "YES" | "NO" | "NONE";
+  allocationBps: number;
+  seniorRoutedPgt: bigint;
+  juniorRoutedPgt: bigint;
+  totalRoutedPgt: bigint;
+  unroutedSeniorPgt: bigint;
+  unroutedJuniorPgt: bigint;
   seniorYieldBps: bigint;
   juniorYieldBps: bigint;
-  seniorFloor: bigint;
-  shareBps: number;
 }
 
 /**
- * Replays _derive_routing_fields byte for byte in integer arithmetic. This is a
- * planning preview only: custody, routing and settlement all happen inside the
- * intelligent contract under validator consensus.
+ * Exact client mirror of contract _compute_routing_plan(sentinel_auth_bps, sentinel_prob_bps, vol_regime_bps, senior_pool, junior_pool).
  */
-export function deriveRouting(
-  volatilityBps: number | bigint,
-  tailRiskBps: number | bigint,
-  seniorCommit: string | bigint,
-  juniorCommit: string | bigint,
-): RoutingModel {
-  const vol = wei(volatilityBps);
-  const tail = wei(tailRiskBps);
-  const senior = wei(seniorCommit);
-  const junior = wei(juniorCommit);
-  const band = bandForTail(Number(tail));
+export function computeSentinelRoutingPlan(
+  sentinelAuthBps: number,
+  sentinelProbBps: number,
+  volRegimeBps: number,
+  seniorPool: bigint,
+  juniorPool: bigint,
+): SentinelRoutingPreview {
+  const vol = Math.max(0, Math.min(10000, Number(snapGrid(BigInt(volRegimeBps)))));
+  const band = bandForTail(vol);
   const model = BAND_MODEL[band];
-  const liquidity = senior + junior;
-  const deployment = (liquidity * BigInt(model.share)) / FULL_SCALE_BPS;
-  const floor = (senior * BigInt(model.floor)) / FULL_SCALE_BPS;
-  const bonus = vol / 4n > BigInt(model.bonusCap) ? BigInt(model.bonusCap) : vol / 4n;
-  const spread = vol / 8n - tail / 4n;
+  const auth = Math.max(0, Math.min(10000, Math.floor(sentinelAuthBps)));
+  const prob = Math.max(0, Math.min(10000, Math.floor(sentinelProbBps)));
+
+  let routedSide: "YES" | "NO" | "NONE" = "NONE";
+  let routingMode = "SENTINEL_DEFENSIVE_HOLD";
+  let alloc = 0;
+
+  if (auth >= 5000 && !(prob > 4500 && prob < 5500) && model.share > 0) {
+    routedSide = prob >= 5500 ? "YES" : "NO";
+    const conv = Math.abs(prob - 5000) * 2;
+    const rawAlloc = Math.min(model.share, Math.floor((conv * auth) / 10000));
+    alloc = Math.floor(rawAlloc / 250) * 250;
+    if (alloc <= 0) {
+      routedSide = "NONE";
+      routingMode = "SENTINEL_DEFENSIVE_HOLD";
+      alloc = 0;
+    } else {
+      routingMode = `SENTINEL_ACTIVE_${routedSide}`;
+    }
+  }
+
+  const seniorRoutedPgt = (seniorPool * BigInt(alloc)) / FULL_SCALE_BPS;
+  const juniorRoutedPgt = (juniorPool * BigInt(alloc)) / FULL_SCALE_BPS;
+  const totalRoutedPgt = seniorRoutedPgt + juniorRoutedPgt;
+  const bonus = Math.min(model.bonusCap, Math.floor(vol / 4));
+  const seniorYieldBps = alloc > 0 ? BigInt(Math.min(7500, model.floor + bonus)) : 0n;
+  const juniorYieldBps = alloc > 0 ? BigInt(Math.min(7500, model.juniorBase + Math.floor(vol / 8))) : 0n;
+
   return {
-    band,
-    deployment,
-    reserve: liquidity - deployment,
-    seniorYieldBps: BigInt(model.floor) + bonus,
-    juniorYieldBps: BigInt(model.juniorBase) + (spread > 0n ? spread : 0n),
-    seniorFloor: floor,
-    shareBps: model.share,
+    volRegimeBps: vol,
+    band: alloc === 0 ? "CORRELATION_FREEZE_WITHDRAWAL" : band,
+    routingMode,
+    routedSide,
+    allocationBps: alloc,
+    seniorRoutedPgt,
+    juniorRoutedPgt,
+    totalRoutedPgt,
+    unroutedSeniorPgt: seniorPool - seniorRoutedPgt,
+    unroutedJuniorPgt: juniorPool - juniorRoutedPgt,
+    seniorYieldBps,
+    juniorYieldBps,
   };
 }
 

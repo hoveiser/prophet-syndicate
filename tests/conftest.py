@@ -1,4 +1,4 @@
-"""Shared fixtures and mock helpers for ProphetSyndicate direct mode tests."""
+"""Shared fixtures and ecosystem mock helpers for ProphetSyndicate Milestone v2 direct tests."""
 
 import json
 import os
@@ -11,10 +11,7 @@ CONTRACT = "contracts/prophet_syndicate.py"
 
 
 def _patch_gltest_fd0_for_windows():
-    """The gltest direct loader unlinks its fd0 temp file while it is still open,
-    which raises PermissionError on Windows. Reinstall the injector without the
-    unlink so the same message context setup works on this platform. Confined to
-    the test harness, never the contract."""
+    """Keep gltest fd0 injection Windows-safe without breaking calldata encoding."""
     try:
         from gltest.direct import loader as gl_loader
     except Exception:
@@ -57,7 +54,6 @@ def _patch_gltest_fd0_for_windows():
             os.dup2(fd, 0)
         finally:
             os.close(fd)
-            # Deferred cleanup only when it is safe; never crash on Windows.
             try:
                 os.unlink(path)
             except OSError:
@@ -69,17 +65,15 @@ def _patch_gltest_fd0_for_windows():
 
 _patch_gltest_fd0_for_windows()
 
-# 1 GEN is 10 ** 18 wei. Subscriptions below MIN_SUBSCRIBE_WEI are rejected.
 GEN = 10 ** 18
-
-# ProphetGrid books are denominated in collateral units, not wei. A reference book
-# deeper than the live book pushes the tail risk print up, a thinner one pushes it down.
+UNIT = 10 ** 15
+BOND = 10 ** 16
 DEEP = 10 ** 6
 SHALLOW = 10 ** 9
+DEF_GRID = "0x31c53838ff49168128d772625e34d3d2f7e11116"
+DEF_SENT = "0x3a4ba933601c6dad4b69ad5ca6a18e19e0cfc468"
 
 MACRO_JSON = json.dumps({"chart": {"result": [{"meta": {"symbol": "^VIX", "regularMarketPrice": 18.53}}]}})
-
-# Two ProphetGrid markets with 1.6M of open interest and a 3:1 YES to NO skew.
 DEPTH_JSON = json.dumps(
     {
         "markets": [
@@ -91,117 +85,247 @@ DEPTH_JSON = json.dumps(
 )
 
 
+def _norm_addr(v) -> str:
+    if isinstance(v, bytes):
+        return "0x" + v.hex()
+    if hasattr(v, "as_bytes"):
+        return "0x" + bytes(v.as_bytes).hex()
+    return str(v).strip().lower()
+
+
+class MockEcosystem:
+    """In-memory twin of ProphetSentinel v2, ProphetGrid v1, and EVM EOA recipients."""
+
+    def __init__(self, grid_addr=DEF_GRID, sent_addr=DEF_SENT):
+        self.grid_addr = _norm_addr(grid_addr)
+        self.sent_addr = _norm_addr(sent_addr)
+        self.eoa_fail = False
+        self.emitted_calls = []
+        self.rounds = {
+            "1": {
+                "round_id": "1",
+                "market_id": "17",
+                "status": "AUDITED",
+                "quantized_source_authenticity_bps": 10000,
+                "ensemble_probability_bps": 8000,
+                "agents": [
+                    {"address": "0x" + "1" * 40, "fabricated": False, "source_bps": 10000, "probability_bps": 8000}
+                ],
+            }
+        }
+        self.token_balances = {}
+        self.markets = {
+            "17": {
+                "market_id": "17",
+                "status": "OPEN",
+                "mode": "",
+                "yes_payout_bps": 0,
+                "no_payout_bps": 0,
+                "pot": 0,
+                "yes_budget": 0,
+                "no_budget": 0,
+                "can_trade": True,
+                "can_claim": False,
+                "can_refund": False,
+                "refundable": False,
+                "payout_multiplier_bps": 15000,
+            }
+        }
+        self.shares = {}  # (mid, acct) -> {"YES": int, "NO": int}
+
+    def caller_hex(self) -> str:
+        gl = sys.modules["genlayer.gl"]
+        return _norm_addr(gl.message.contract_address)
+
+    def inject_unsolicited_pgt(self, target_hex: str, amount: int) -> None:
+        t = _norm_addr(target_hex)
+        self.token_balances[t] = self.token_balances.get(t, 0) + amount
+
+    def resolve_market(self, market_id: str, winning_side: str, payout_multiplier_bps: int = 15000) -> None:
+        m = self.markets[str(market_id)]
+        m["status"] = "FINALIZED"
+        m["mode"] = "PAYOUT"
+        m["can_trade"] = False
+        m["can_claim"] = True
+        m["can_refund"] = False
+        m["yes_payout_bps"] = 10000 if winning_side == "YES" else 0
+        m["no_payout_bps"] = 10000 if winning_side == "NO" else 0
+        m["payout_multiplier_bps"] = payout_multiplier_bps
+        pot = m["pot"]
+        payout = max(pot, pot * payout_multiplier_bps // 10000)
+        m["pot"] = payout
+        m["yes_budget"] = payout if winning_side == "YES" else 0
+        m["no_budget"] = payout if winning_side == "NO" else 0
+
+    def refund_market(self, market_id: str) -> None:
+        m = self.markets[str(market_id)]
+        m["status"] = "FINALIZED"
+        m["mode"] = "REFUNDABLE_ZERO_WINNERS"
+        m["can_trade"] = False
+        m["can_claim"] = False
+        m["can_refund"] = True
+        m["refundable"] = True
+
+    def proxy(self, address):
+        addr = _norm_addr(address)
+        if addr == self.sent_addr:
+            return _SentinelProxy(self)
+        if addr == self.grid_addr:
+            return _GridProxy(self)
+        return _EoaProxy(self, addr)
+
+
+class _EoaProxy:
+    def __init__(self, eco: MockEcosystem, addr: str):
+        self.eco = eco
+        self.addr = addr
+
+    def emit_transfer(self, *args, **kwargs):
+        if self.eco.eoa_fail:
+            raise RuntimeError("EOA transfer failed")
+        self.eco.emitted_calls.append(("EOA_TRANSFER", self.addr, int(kwargs.get("value", 0) or 0)))
+
+
+class _SentinelProxy:
+    def __init__(self, eco: MockEcosystem):
+        self.eco = eco
+
+    def view(self):
+        return self
+
+    def get_round(self, round_id: str):
+        rk = str(round_id)
+        if rk not in self.eco.rounds:
+            raise RuntimeError("Unknown round")
+        return self.eco.rounds[rk]
+
+
+class _GridProxy:
+    def __init__(self, eco: MockEcosystem):
+        self.eco = eco
+
+    def view(self):
+        return _GridView(self.eco)
+
+    def emit(self, *args, **kwargs):
+        return _GridWrite(self.eco, int(kwargs.get("value", 0) or 0))
+
+
+class _GridView:
+    def __init__(self, eco: MockEcosystem):
+        self.eco = eco
+
+    def get_market(self, market_id: str) -> str:
+        return json.dumps(self.eco.markets[str(market_id)])
+
+    def token_balance_of(self, account: str) -> int:
+        return self.eco.token_balances.get(_norm_addr(account), 0)
+
+    def preview_payout(self, market_id: str, account: str) -> str:
+        mid, acct = str(market_id), _norm_addr(account)
+        sh = self.eco.shares.get((mid, acct), {"YES": 0, "NO": 0})
+        m = self.eco.markets[mid]
+        est = 0
+        if m["status"] == "FINALIZED" and m["mode"] == "PAYOUT":
+            if m["yes_payout_bps"] > 0 and sh["YES"] > 0:
+                est += max(sh["YES"], sh["YES"] * m.get("payout_multiplier_bps", 10000) // 10000)
+            if m["no_payout_bps"] > 0 and sh["NO"] > 0:
+                est += max(sh["NO"], sh["NO"] * m.get("payout_multiplier_bps", 10000) // 10000)
+        return json.dumps(
+            {
+                "market_id": mid,
+                "yes_shares": sh["YES"],
+                "no_shares": sh["NO"],
+                "principal": sh["YES"] + sh["NO"],
+                "estimated_payout": est,
+                "refund_amount": (sh["YES"] + sh["NO"]) if m["can_refund"] else 0,
+                "status": m["status"],
+                "can_claim": m["can_claim"] and est > 0,
+            }
+        )
+
+
+class _GridWrite:
+    def __init__(self, eco: MockEcosystem, value: int):
+        self.eco = eco
+        self.value = value
+
+    def fund_pgt_vault_payable(self):
+        c = self.eco.caller_hex()
+        self.eco.token_balances[c] = self.eco.token_balances.get(c, 0) + self.value
+        self.eco.emitted_calls.append(("fund_pgt_vault_payable", c, self.value))
+
+    def buy_outcome_shares(self, market_id: str, side: str, amount: int):
+        c = self.eco.caller_hex()
+        amt = int(amount)
+        assert self.eco.token_balances.get(c, 0) >= amt, "insufficient PGT balance"
+        self.eco.token_balances[c] -= amt
+        sh = self.eco.shares.setdefault((str(market_id), c), {"YES": 0, "NO": 0})
+        sh[side] += amt
+        self.eco.markets[str(market_id)]["pot"] += amt
+        self.eco.emitted_calls.append(("buy_outcome_shares", market_id, side, amt))
+
+    def claim_market_winnings(self, market_id: str):
+        c = self.eco.caller_hex()
+        mid = str(market_id)
+        pv = json.loads(_GridView(self.eco).preview_payout(mid, c))
+        payout = int(pv["estimated_payout"])
+        assert payout > 0, "no winning shares"
+        self.eco.shares[(mid, c)] = {"YES": 0, "NO": 0}
+        self.eco.token_balances[c] = self.eco.token_balances.get(c, 0) + payout
+        self.eco.emitted_calls.append(("claim_market_winnings", mid, payout))
+
+    def claim_refund(self, market_id: str):
+        c = self.eco.caller_hex()
+        mid = str(market_id)
+        sh = self.eco.shares.get((mid, c), {"YES": 0, "NO": 0})
+        amt = sh["YES"] + sh["NO"]
+        assert amt > 0, "no refund shares"
+        self.eco.shares[(mid, c)] = {"YES": 0, "NO": 0}
+        self.eco.token_balances[c] = self.eco.token_balances.get(c, 0) + amt
+        self.eco.emitted_calls.append(("claim_refund", mid, amt))
+
+    def transfer_tokens(self, to: str, amount: int):
+        c = self.eco.caller_hex()
+        t = _norm_addr(to)
+        amt = int(amount)
+        assert self.eco.token_balances.get(c, 0) >= amt, "insufficient PGT transfer"
+        self.eco.token_balances[c] -= amt
+        self.eco.token_balances[t] = self.eco.token_balances.get(t, 0) + amt
+        self.eco.emitted_calls.append(("transfer_tokens", t, amt))
+
+
+def install_eco(eco=None) -> MockEcosystem:
+    eco = eco or MockEcosystem()
+    gl = sys.modules["genlayer.gl"]
+    gl.get_contract_at = lambda address: eco.proxy(address)
+    return eco
+
+
 def deploy(direct_deploy):
-    """Deploy with windows short enough for a real test run and caps in GEN."""
     return direct_deploy(
         CONTRACT,
-        "",  # linked ProphetGrid address falls back to the accepted studionet deployment
-        "",  # macro feed url falls back to the pinned default
-        "",  # market depth feed url falls back to the pinned default
-        40 * GEN,  # per tranche epoch cap
-        10 ** 16,  # routing bond, 0.01 GEN
-        600,  # subscription window seconds
-        900,  # challenge window seconds
-        1800,  # audit timeout seconds
+        "",
+        "",
+        "",
+        40 * GEN,
+        BOND,
+        600,
+        900,
+        1800,
+        "",
     )
 
 
 def at(direct_vm, timestamp: str) -> None:
-    """Point gl.message_raw['datetime'] at a fixed instant for window tests."""
     gl = sys.modules.get("genlayer.gl")
-    assert gl is not None, "the contract module must be imported before setting time"
+    assert gl is not None
     gl.message_raw["datetime"] = timestamp
 
 
 def mock_feeds(direct_vm, macro=MACRO_JSON, depth=DEPTH_JSON) -> None:
     direct_vm.mock_web(r"query1\.finance\.yahoo\.com", {"status": 200, "body": macro})
     direct_vm.mock_web(r"raw\.githubusercontent\.com.*prophet-grid.*", {"status": 200, "body": depth})
-
-
-class MockGrid:
-    """In memory stand in for the live ProphetGrid market making book.
-
-    It records the shares each leg acquires, then serves a preview_payout that
-    reconciles the syndicate position at the configured payout ratio, so a test
-    can drive neutral, gain, or loss reconciliation without a real chain.
-    """
-
-    def __init__(self, ratio_bps=10000, status="FINALIZED", market_count=5):
-        self.ratio_bps = ratio_bps
-        self.status = status
-        self.market_count = market_count
-        self.shares = {}
-
-    def proxy(self):
-        return _GridProxy(self)
-
-
-class _GridProxy:
-    def __init__(self, grid):
-        self._grid = grid
-
-    def view(self):
-        return _GridView(self._grid)
-
-    def emit(self, *args, **kwargs):
-        return _GridWrite(self._grid, int(kwargs.get("value", 0) or 0))
-
-    def emit_transfer(self, *args, **kwargs):
-        return None
-
-
-class _GridView:
-    def __init__(self, grid):
-        self._grid = grid
-
-    def get_market_count(self):
-        return self._grid.market_count
-
-    def preview_payout(self, market_id, account):
-        legs = self._grid.shares.get(str(market_id), {"YES": 0, "NO": 0})
-        principal = legs["YES"] + legs["NO"]
-        finalized = self._grid.status == "FINALIZED"
-        estimated = principal * self._grid.ratio_bps // 10000 if finalized else 0
-        refund = principal if self._grid.status in ("REFUNDED", "OPEN") else 0
-        return json.dumps({"market_id": str(market_id), "yes_shares": legs["YES"], "no_shares": legs["NO"],
-                           "principal": principal, "estimated_payout": estimated, "refund_amount": refund,
-                           "status": self._grid.status})
-
-
-class _GridWrite:
-    def __init__(self, grid, value):
-        self._grid = grid
-        self._value = value
-
-    def acquire_outcome_shares_payable(self, market_id, side):
-        book = self._grid.shares.setdefault(str(market_id), {"YES": 0, "NO": 0})
-        book[side] = book.get(side, 0) + self._value
-        return json.dumps({"accepted": True, "market_id": str(market_id), "side": side, "shares": book[side]})
-
-    def claim_market_winnings(self, market_id):
-        return json.dumps({"payout_pgt": str(self._value), "market_id": str(market_id)})
-
-    def claim_refund(self, market_id):
-        return json.dumps({"refunded_pgt": str(self._value), "market_id": str(market_id)})
-
-
-def install_grid(grid):
-    """Route the contract's gl.get_contract_at to a mock grid for every address."""
-    gl = sys.modules.get("genlayer.gl")
-    assert gl is not None, "the contract module must be imported before installing the grid mock"
-    gl.get_contract_at = lambda address: grid.proxy()
-    return grid
-
-
-def deploy_and_reconcile(syndicate, epoch_id=1, market_id="5", ratio_bps=10000, status="FINALIZED"):
-    """Deploy the routed capital into a mock grid then reconcile it back."""
-    install_grid(MockGrid(ratio_bps=ratio_bps, status=status))
-    state = state_for(syndicate, epoch_id)
-    routed = int(state["derived_active_deployment_amount"])
-    yes_leg = routed // 2
-    no_leg = routed - yes_leg
-    syndicate.deploy_routed_capital_to_prophet_grid(epoch_id, market_id, yes_leg, no_leg)
-    return json.loads(syndicate.reconcile_prophet_grid_position(epoch_id))
 
 
 def payload(value) -> dict:
@@ -213,13 +337,19 @@ def payload(value) -> dict:
 
 
 @pytest.fixture
+def eco(syndicate):
+    return install_eco()
+
+
+@pytest.fixture
 def syndicate(direct_deploy):
-    return deploy(direct_deploy)
+    c = deploy(direct_deploy)
+    install_eco()
+    return c
 
 
 @pytest.fixture
 def clock():
-    """A fixed epoch clock. Windows are always measured against these instants."""
     return {
         "open": "2026-11-01T12:00:00Z",
         "closed": "2026-11-01T12:10:01Z",
@@ -231,20 +361,14 @@ def clock():
 
 
 def state_for(contract, epoch_id) -> dict:
-    """Read one epoch back through the summary view, the desk's single source."""
     rows = payload(contract.get_custody_accounting_summary())["epochs"]
     for row in rows:
         if row["epoch_id"] == str(int(epoch_id)):
             return row
-    raise AssertionError("epoch %s is missing from the summary" % epoch_id)
-
-
-def last_state(contract) -> dict:
-    return payload(contract.get_custody_accounting_summary())["epochs"][-1]
+    raise AssertionError("epoch %s missing" % epoch_id)
 
 
 def split_receipt(value) -> list:
-    """Write methods answer with a short colon separated receipt."""
     if isinstance(value, bytes):
         value = value.decode("utf-8")
     return str(value).split(":")

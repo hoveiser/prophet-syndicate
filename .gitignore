@@ -5,6 +5,7 @@
 
 # Python environments and caches
 .venv/
+.venv-deploy/
 venv/
 __pycache__/
 *.py[cod]

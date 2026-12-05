@@ -46,12 +46,12 @@ try:
         sys.exit(1)
     print("Successfully pushed main!")
 
-    print("2. Pushing milestone-v1 tag to origin...")
-    res = subprocess.run(["git", "push", remote_url, "milestone-v1"], cwd=str(ROOT), env=env, capture_output=True, text=True)
+    print("2. Pushing milestone-v2 tag to origin...")
+    res = subprocess.run(["git", "push", "--force", remote_url, "milestone-v2"], cwd=str(ROOT), env=env, capture_output=True, text=True)
     if res.returncode != 0:
         print("Git push tag error:", res.stderr)
         sys.exit(1)
-    print("Successfully pushed milestone-v1 tag!")
+    print("Successfully pushed milestone-v2 tag!")
 
     print("3. Deploying gh-pages branch...")
     staging = Path(tempfile.mkdtemp(prefix="syndicate-gh-pages-"))
@@ -62,7 +62,7 @@ try:
     subprocess.run(["git", "config", "user.name", OWNER], cwd=str(staging), check=True)
     subprocess.run(["git", "config", "user.email", f"{OWNER}@users.noreply.github.com"], cwd=str(staging), check=True)
     subprocess.run(["git", "add", "-A", "-f"], cwd=str(staging), check=True)
-    subprocess.run(["git", "commit", "-m", "Deploy ProphetSyndicate Milestone v1 desk"], cwd=str(staging), check=True)
+    subprocess.run(["git", "commit", "-m", "Deploy ProphetSyndicate Milestone v2 desk"], cwd=str(staging), check=True)
     
     res = subprocess.run(["git", "push", "--force", remote_url, "gh-pages"], cwd=str(staging), env=env, capture_output=True, text=True)
     if res.returncode != 0:

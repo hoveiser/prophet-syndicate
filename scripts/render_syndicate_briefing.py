@@ -32,13 +32,13 @@ WIDTH, HEIGHT, FPS = 1280, 720, 25
 AMBIENT_SECONDS = 50
 
 SCENES = [
-    (7, "ProphetSyndicate Milestone v1: 3-contract ecosystem capital router"),
-    (7, "Live Cross-Ecosystem Bridge: ProphetSentinel signal sync directly informs tranche risk"),
-    (7, "Dual-Source Fail-Closed Consensus: CBOE VIX and ProphetGrid order book feeds quantized to 250 bps"),
-    (7, "Real Cross-Contract Execution: capital routed to ProphetGrid and reconciled into monotonic PGT ledger"),
-    (7, "Exact Native Custody Conservation: 0 wei stranded residue across senior, junior, bonds, and pool"),
-    (8, "EOA Value Dispatch: real native GEN payouts via IEoaRecipient with verified balance increment"),
-    (7, "Live Studio Explorer Proof: 100% validator comparative consensus agreement finalized on Chain 61999"),
+    (7, "ProphetSyndicate Milestone v2: Sentinel-driven 3-contract ecosystem router"),
+    (7, "Oracle Signal Coupling: ProphetSentinel probability & authenticity derive YES/NO/HOLD routing"),
+    (7, "Dual-Source Fail-Closed Consensus: CBOE VIX and ProphetGrid order book quantized on 250 bps grid"),
+    (7, "Verified Grid Return Reconciliation: claim initiation and actual PGT delta prevent blind payout"),
+    (7, "Holder-Bound PGT Entitlements: senior-first waterfall blocks unauthorized third-party withdrawals"),
+    (8, "Partial Principal Preservation & EOA Payouts: exact bal - amount accounting with 0 wei residue"),
+    (7, "Verified Live on Studionet Chain 61999 across ProphetSentinel, ProphetSyndicate, and ProphetGrid"),
 ]
 
 

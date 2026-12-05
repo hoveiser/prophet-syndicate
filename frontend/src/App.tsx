@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { CONTRACT_ADDRESS, GEN, NETWORK_LABEL } from "./config";
 import { burnerKey, connectInjected, deskFromKey, describeFailure, nativeBalanceOfVault, readJson, readOnlyDesk, send, type DeskHandle } from "./lib/chain";
 import { shortAddress, wei } from "./lib/model";
-import type { Position, Summary } from "./types";
+import type { HolderAccounting, Summary } from "./types";
 import { CrossEcosystemSignalBridge } from "./ui/CrossEcosystemSignalBridge";
 import { CustodyLedgerPanel } from "./ui/CustodyLedgerPanel";
 import { VolatilityStressMatrix } from "./ui/VolatilityStressMatrix";
@@ -11,7 +11,7 @@ import { WalletBar } from "./ui/WalletBar";
 
 interface Feed {
   summary: Summary | null;
-  position: Position | null;
+  holder: HolderAccounting | null;
   chainVaultWei: bigint | null;
   deskWei: bigint | null;
 }
@@ -19,7 +19,7 @@ interface Feed {
 export default function App() {
   const [slot, setSlot] = useState(0);
   const [desk, setDesk] = useState<DeskHandle | null>(null);
-  const [feed, setFeed] = useState<Feed>({ summary: null, position: null, chainVaultWei: null, deskWei: null });
+  const [feed, setFeed] = useState<Feed>({ summary: null, holder: null, chainVaultWei: null, deskWei: null });
   const [busy, setBusy] = useState<string>("");
   const [notice, setNotice] = useState<{ tone: "ok" | "bad"; text: string } | null>(null);
   const [clock, setClock] = useState(Math.floor(Date.now() / 1000));
@@ -39,14 +39,14 @@ export default function App() {
 
   const refresh = useCallback(async () => {
     const probe = readOnlyDesk();
-    const [summary, chainVaultWei] = await Promise.all([
+    const account = desk?.address ?? probe.address;
+    const [summary, chainVaultWei, holder] = await Promise.all([
       readJson<Summary>(probe.client, "get_custody_accounting_summary"),
       nativeBalanceOfVault(),
+      readJson<HolderAccounting>(probe.client, "get_holder_accounting", [account]),
     ]);
-    const account = desk?.address ?? probe.address;
-    const position = await readJson<Position>(probe.client, "get_tranche_position", [account]);
     const deskWei = desk?.writable ? await probe.client.getBalance({ address: desk.address as `0x${string}` }) : null;
-    setFeed({ summary, position, chainVaultWei, deskWei: typeof deskWei === "bigint" ? deskWei : wei(deskWei ?? 0n) });
+    setFeed({ summary, holder, chainVaultWei, deskWei: typeof deskWei === "bigint" ? deskWei : wei(deskWei ?? 0n) });
     setClock(Math.floor(Date.now() / 1000));
   }, [desk]);
 
@@ -94,7 +94,7 @@ export default function App() {
           <div className="flex items-end gap-4">
             <img src="./logo.png" alt="" className="h-12 w-12 rounded border border-ridge" />
             <div>
-              <div className="text-[10px] uppercase tracking-[0.4em] text-senior">ProphetGrid ecosystem / module 01</div>
+              <div className="text-[10px] uppercase tracking-[0.4em] text-senior">ProphetGrid ecosystem / Milestone v2</div>
               <h1 className="font-display text-2xl font-extrabold tracking-tight text-white">
                 ProphetSyndicate<span className="text-senior">.</span>tranche desk
               </h1>
@@ -139,32 +139,22 @@ export default function App() {
           ) : null}
         </div>
 
-        {/* Milestone v1 Panel 1: Cross-Ecosystem Signal Bridge */}
         <div className="mb-5">
-          <CrossEcosystemSignalBridge
-            summary={summary}
-            activeEpoch={activeEpoch}
-            busy={busy}
-            onAct={act}
-          />
+          <CrossEcosystemSignalBridge summary={summary} activeEpoch={activeEpoch} busy={busy} onAct={act} />
         </div>
 
-        {/* Milestone v1 Panel 2 & Panel 3: Custody Ledger & Volatility Stress Matrix */}
         <div className="grid gap-5 xl:grid-cols-[1.1fr_0.9fr] mb-5">
           <CustodyLedgerPanel
             summary={summary}
-            position={feed.position}
+            holder={feed.holder}
+            activeEpoch={activeEpoch}
             chainVaultWei={feed.chainVaultWei}
             busy={busy}
             onAct={act}
           />
-          <VolatilityStressMatrix
-            summary={summary}
-            activeEpoch={activeEpoch}
-          />
+          <VolatilityStressMatrix summary={summary} activeEpoch={activeEpoch} />
         </div>
 
-        {/* Epoch Audit & Operations Console */}
         <div className="mt-5">
           <AuditConsole
             summary={summary}
@@ -172,7 +162,7 @@ export default function App() {
             busy={busy}
             intakeEpoch={intakeEpoch}
             onAct={act}
-            minSubscription={wei(summary?.limits?.min_subscription_wei ?? "1000000000000000")}
+            minSubscription={wei(summary?.limits?.min_subscription_wei ?? "2000000000000000")}
             routingBond={wei(summary?.limits?.routing_bond_wei ?? String(GEN / 100n))}
           />
         </div>

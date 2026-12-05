@@ -1,63 +1,313 @@
-[21:10:16] reusing deployment 0x0F9e290348e1500fA0800DDB89e5d770723038ef (1 epochs)
-[21:10:18] reusing deployment 0x0F9e290348e1500fA0800DDB89e5d770723038ef (1 epochs)
-[21:10:18] epoch 1: senior and junior capital, consensus routing, then settlement
-[21:10:18] skip epoch1:propose (0xd5589ca4931e078f)
-[21:10:20] skip epoch1:sub0 (0x3467c3b7ff1cdd09)
-[21:10:20] skip epoch1:sub1 (0x4968cb5802e89839)
-[21:10:22] waiting 3s for epoch 1 subscription close
-[21:10:25] skip epoch1:execute (0xfd42ff069a5a64fa)
-[21:10:29] epoch 2: soft fail payable refund, then a real epoch with a challenge
-[21:10:29] write softfail:bond -> propose_routing_epoch_payable value=2500000000000000 as 0xF91865fe (attempt 1/1)
-[21:11:14]   bob claimable after the rejected proposal: 2.995000 GEN
-[21:11:14] balance 0xF91865fe = 0.000000 GEN (before the refund withdrawal)
-[21:11:14] write refund:withdraw -> withdraw_refund value=0 as 0xF91865fe (attempt 1/1)
-[21:16:58] balance 0xF91865fe = 0.000000 GEN (after the refund withdrawal)
-[21:16:58] write epoch2:propose -> propose_routing_epoch_payable value=10000000000000000 as 0x3de43AA2 (attempt 1/1)
-[21:17:43] write epoch2:sub0 -> subscribe_senior_tranche_payable value=4000000000000000000 as 0x35F6cdAd (attempt 1/1)
-[21:18:28] write epoch2:sub1 -> subscribe_junior_tranche_payable value=2000000000000000000 as 0x6E52991a (attempt 1/1)
-[21:19:15] waiting 48s for epoch 2 subscription close
-[21:20:03] write epoch2:execute -> execute_consensus_rebalance value=0 as 0x3de43AA2 (attempt 1/3)
-[21:21:09] write epoch2:challenge -> challenge_routing_allocation_payable value=20000000000000000 as 0x6E52991a (attempt 1/1)
-[21:21:52] write epoch2:reaudit -> execute_consensus_rebalance value=0 as 0x35F6cdAd (attempt 1/3)
-[21:23:05] grid write grid:market_e2 -> create_market as 0x3de43AA2
-[21:23:49] write epoch2:deploy -> deploy_routed_capital_to_prophet_grid value=0 as 0x3de43AA2 (attempt 1/3)
-[21:24:36] write epoch2:reconcile -> reconcile_prophet_grid_position value=0 as 0x3de43AA2 (attempt 1/3)
-[21:25:21] waiting 35s for epoch 2 challenge deadline
-[21:25:56] write epoch2:settle -> settle_tranche_epoch value=0 as 0x3de43AA2 (attempt 1/1)
-[21:26:41] epoch 3: un audited epoch, Rule 10 timeout principal refunds
-[21:26:41] write epoch3:propose -> propose_routing_epoch_payable value=10000000000000000 as 0x3de43AA2 (attempt 1/1)
-[21:27:24] write epoch3:sub0 -> subscribe_senior_tranche_payable value=2000000000000000000 as 0xF91865fe (attempt 1/1)
-[21:28:06] write epoch3:sub1 -> subscribe_junior_tranche_payable value=1000000000000000000 as 0x6E52991a (attempt 1/1)
-[21:28:51] waiting 1254s for epoch 3 audit timeout
-[21:49:45] write epoch3:refund:bob -> claim_epoch_principal_refund value=0 as 0xF91865fe (attempt 1/1)
-[21:50:32] write epoch3:refund:carol -> claim_epoch_principal_refund value=0 as 0x6E52991a (attempt 1/1)
-[21:51:17] epoch 4: elevated tail risk routing, settlement and the final claim sweep
-[21:51:17] write epoch4:propose -> propose_routing_epoch_payable value=10000000000000000 as 0x3de43AA2 (attempt 1/1)
-[21:52:01] write epoch4:sub0 -> subscribe_junior_tranche_payable value=3000000000000000000 as 0x35F6cdAd (attempt 1/1)
-[21:52:46] write epoch4:sub1 -> subscribe_senior_tranche_payable value=2000000000000000000 as 0xF91865fe (attempt 1/1)
-[21:53:33] waiting 48s for epoch 4 subscription close
-[21:54:21] write epoch4:execute -> execute_consensus_rebalance value=0 as 0x3de43AA2 (attempt 1/3)
-[21:55:34] grid write grid:market_e4 -> create_market as 0x3de43AA2
-[21:56:18] write epoch4:deploy -> deploy_routed_capital_to_prophet_grid value=0 as 0x3de43AA2 (attempt 1/3)
-[21:57:05] write epoch4:reconcile -> reconcile_prophet_grid_position value=0 as 0x3de43AA2 (attempt 1/3)
-[21:57:51] waiting 34s for epoch 4 challenge deadline
-[21:58:25] write epoch4:settle -> settle_tranche_epoch value=0 as 0x3de43AA2 (attempt 1/1)
-[21:59:10] market making epoch: create a live ProphetGrid market, deploy, reconcile, settle
-[21:59:10] live ProphetGrid market id 6
-[21:59:10] write mm5:propose -> propose_routing_epoch_payable value=10000000000000000 as 0x3de43AA2 (attempt 1/1)
-[21:59:52] write mm5:sub0 -> subscribe_senior_tranche_payable value=6000000000000000000 as 0x35F6cdAd (attempt 1/1)
-[22:00:35] write mm5:sub1 -> subscribe_junior_tranche_payable value=4000000000000000000 as 0xF91865fe (attempt 1/1)
-[22:01:20] waiting 54s for mm 5 subscription close
-[22:02:14] write mm5:execute -> execute_consensus_rebalance value=0 as 0x3de43AA2 (attempt 1/3)
-[22:03:20] grid write grid:market_e5 -> create_market as 0x3de43AA2
-[22:04:04] write epoch5:deploy -> deploy_routed_capital_to_prophet_grid value=0 as 0x3de43AA2 (attempt 1/3)
-[22:04:51] write epoch5:reconcile -> reconcile_prophet_grid_position value=0 as 0x3de43AA2 (attempt 1/3)
-[22:05:36] waiting 42s for mm 5 challenge deadline
-[22:06:18] write mm5:settle -> settle_tranche_epoch value=0 as 0x3de43AA2 (attempt 1/1)
-[22:07:04] write sweep:alice -> claim_refundable_balance value=0 as 0x35F6cdAd (attempt 1/1)
-[22:07:09] retry 1/7 submit sweep:alice after GenLayerError: eth_getTransactionReceipt returned invalid JSON: Expecting value: line 1 column 1 (char 0). Response content: 
-[22:07:56] write sweep:bob -> claim_refundable_balance value=0 as 0xF91865fe (attempt 1/1)
-[22:08:38] write sweep:carol -> claim_refundable_balance value=0 as 0x6E52991a (attempt 1/1)
-[22:09:21] collecting on chain evidence
-[22:09:26] sha256 local=49007b0c06 git=f25eff7c7e raw=f25eff7c7e onchain=49007b0c06
-[22:09:26] invariants ok=True, transactions=48
+[16:56:17] deploying Milestone v2 ProphetSyndicate to Studionet
+[17:05:35] deploying Milestone v2 ProphetSyndicate to Studionet
+[17:05:45] submitted deploy tx: 0x1fa1421cef26e8a208c095c8477ff8136f4f85deea334a293655ce1ad2aa9cbf
+[17:05:47]   tx 0x1fa1421cef..aa9cbf -> 
+[17:05:53]   tx 0x1fa1421cef..aa9cbf -> 
+[17:06:00]   tx 0x1fa1421cef..aa9cbf -> 
+[17:06:08]   tx 0x1fa1421cef..aa9cbf -> 
+[17:06:15]   tx 0x1fa1421cef..aa9cbf -> 
+[17:06:22]   tx 0x1fa1421cef..aa9cbf -> 
+[17:06:29]   tx 0x1fa1421cef..aa9cbf -> 
+[17:06:35]   tx 0x1fa1421cef..aa9cbf -> 
+[17:06:42]   tx 0x1fa1421cef..aa9cbf -> 
+[17:06:49]   tx 0x1fa1421cef..aa9cbf -> 
+[17:06:57]   tx 0x1fa1421cef..aa9cbf -> 
+[17:07:04]   tx 0x1fa1421cef..aa9cbf -> 
+[17:07:12]   tx 0x1fa1421cef..aa9cbf -> 
+[17:07:19]   tx 0x1fa1421cef..aa9cbf -> 
+[17:07:27]   tx 0x1fa1421cef..aa9cbf -> 
+[17:07:34]   tx 0x1fa1421cef..aa9cbf -> 
+[17:07:40]   tx 0x1fa1421cef..aa9cbf -> 
+[17:07:47]   tx 0x1fa1421cef..aa9cbf -> 
+[17:07:54]   tx 0x1fa1421cef..aa9cbf -> 
+[17:08:01]   tx 0x1fa1421cef..aa9cbf -> 
+[17:08:08]   tx 0x1fa1421cef..aa9cbf -> 
+[17:08:14]   tx 0x1fa1421cef..aa9cbf -> 
+[17:08:21]   tx 0x1fa1421cef..aa9cbf -> 
+[17:08:28]   tx 0x1fa1421cef..aa9cbf -> 
+[17:08:35]   tx 0x1fa1421cef..aa9cbf -> 
+[17:08:42]   tx 0x1fa1421cef..aa9cbf -> 
+[17:08:49]   tx 0x1fa1421cef..aa9cbf -> 
+[17:08:56]   tx 0x1fa1421cef..aa9cbf -> 
+[17:09:03]   tx 0x1fa1421cef..aa9cbf -> 
+[17:21:06] reusing deployment 0x47Bf505568DF6f9A51574Fc8b7e119c9e85c9599 (0 epochs)
+[17:21:15] native balance 0x35F6cdAd = 5.000000 GEN (funded alice)
+[17:21:24] native balance 0xF91865fe = 4.000000 GEN (funded bob)
+[17:21:32] native balance 0x6E52991a = 2.000000 GEN (funded carol)
+[17:21:37] write eco:market -> 0x31C53838.create_market val=0 as 0x3de43AA2 (att 1/2)
+[17:21:43]   tx 0xcb7bceb29f..88ecaa -> PROCESSING
+[17:21:49]   tx 0xcb7bceb29f..88ecaa -> DECIDED
+[17:22:18]   tx 0xcb7bceb29f..88ecaa -> FINALIZED
+[17:22:21] using ProphetGrid market_id=19
+[17:22:23] write eco:counter_stake -> 0x31C53838.acquire_outcome_shares_payable val=200000000000000000 as 0x6E52991a (att 1/2)
+[17:22:30]   tx 0x62072a101a..22d018 -> DECIDED
+[17:23:06]   tx 0x62072a101a..22d018 -> FINALIZED
+[17:23:13] write eco:round -> 0x3a4Ba933.create_forecaster_round val=0 as 0x3de43AA2 (att 1/2)
+[17:23:19]   tx 0xc685a1f0b9..734d88 -> PROCESSING
+[17:23:24]   tx 0xc685a1f0b9..734d88 -> DECIDED
+[17:23:53]   tx 0xc685a1f0b9..734d88 -> FINALIZED
+[17:23:57] using ProphetSentinel round_id=3 for market_id=19
+[17:23:59] write eco:bounty -> 0x3a4Ba933.fund_signal_bounty_payable val=20000000000000000 as 0x3de43AA2 (att 1/2)
+[17:24:07]   tx 0x4a54f6aeab..f4b5d5 -> DECIDED
+[17:24:37]   tx 0x4a54f6aeab..f4b5d5 -> FINALIZED
+[17:24:41] write eco:forecaster -> 0x3a4Ba933.register_forecaster_signal_payable val=10000000000000000 as 0x35F6cdAd (att 1/2)
+[17:24:47]   tx 0x9ca9e1f91a..972f5a -> PROCESSING
+[17:24:54]   tx 0x9ca9e1f91a..972f5a -> DECIDED
+[17:25:18]   tx 0x9ca9e1f91a..972f5a -> FINALIZED
+[17:25:26] write partial:dep -> 0x47Bf5055.deposit_principal_payable val=100000000000000000 as 0x35F6cdAd (att 1/2)
+[17:25:34]   tx 0x4886b80ef0..1610fc -> PROCESSING
+[17:25:39]   tx 0x4886b80ef0..1610fc -> DECIDED
+[17:26:09]   tx 0x4886b80ef0..1610fc -> FINALIZED
+[17:26:12] grid pgt balance(0x47Bf5055) = 100000000000000000 (idle deposit mint)
+[17:26:16] write partial:w1 -> 0x47Bf5055.withdraw_principal_pgt val=0 as 0x35F6cdAd (att 1/2)
+[17:26:22]   tx 0xc7e38ce004..47f878 -> PROCESSING
+[17:26:28]   tx 0xc7e38ce004..47f878 -> DECIDED
+[17:26:57]   tx 0xc7e38ce004..47f878 -> FINALIZED
+[17:27:03] write partial:w2 -> 0x47Bf5055.withdraw_principal_pgt val=0 as 0x35F6cdAd (att 1/2)
+[17:27:09]   tx 0xa9800fe2f2..23a057 -> PROCESSING
+[17:27:24]   tx 0xa9800fe2f2..23a057 -> DECIDED
+[17:27:48]   tx 0xa9800fe2f2..23a057 -> FINALIZED
+[17:27:54] write partial:w3 -> 0x47Bf5055.withdraw_principal_pgt val=0 as 0x35F6cdAd (att 1/2)
+[17:27:59]   tx 0xd8d76f4c7a..84b1c6 -> PROCESSING
+[17:28:05]   tx 0xd8d76f4c7a..84b1c6 -> DECIDED
+[17:28:35]   tx 0xd8d76f4c7a..84b1c6 -> FINALIZED
+[17:28:40] write softfail:bond -> 0x47Bf5055.propose_routing_epoch_payable val=9000000000000000 as 0xF91865fe (att 1/2)
+[17:28:45]   tx 0x3e9b02cb6a..c53340 -> PROCESSING
+[17:28:52]   tx 0x3e9b02cb6a..c53340 -> DECIDED
+[17:29:16]   tx 0x3e9b02cb6a..c53340 -> FINALIZED
+[17:29:24] write refund:withdraw -> 0x47Bf5055.withdraw_refund val=0 as 0xF91865fe (att 1/2)
+[17:29:30]   tx 0x385c0ccad2..754076 -> DECIDED
+[17:30:06]   tx 0x385c0ccad2..754076 -> FINALIZED
+[17:35:12] native balance 0xF91865fe = 3.990791 GEN (bob EOA native increment after withdraw_refund)
+[17:35:13] waiting 4s for ProphetSentinel forecast lock
+[17:35:53]   fee estimate note (audit_forecaster_swarm): sim_estimateTransactionFees failed (code=-32000): execution failed
+[17:35:53] write eco:audit -> 0x3a4Ba933.audit_forecaster_swarm val=0 as 0x3de43AA2 (att 1/3)
+[17:45:49] reusing deployment 0x47Bf505568DF6f9A51574Fc8b7e119c9e85c9599 (0 epochs)
+[17:45:53] write eco:market -> 0x31C53838.create_market val=0 as 0x3de43AA2 (att 1/2)
+[17:45:59]   tx 0xc7dafc6f86..d208f9 -> PROCESSING
+[17:46:05]   tx 0xc7dafc6f86..d208f9 -> DECIDED
+[17:46:35]   tx 0xc7dafc6f86..d208f9 -> FINALIZED
+[17:46:38] using ProphetGrid market_id=20
+[17:46:40] write eco:counter_stake -> 0x31C53838.acquire_outcome_shares_payable val=200000000000000000 as 0x6E52991a (att 1/2)
+[17:46:45]   tx 0x17808ee236..987054 -> PROCESSING
+[17:46:51]   tx 0x17808ee236..987054 -> DECIDED
+[17:47:20]   tx 0x17808ee236..987054 -> FINALIZED
+[17:47:27] write eco:round -> 0x3a4Ba933.create_forecaster_round val=0 as 0x3de43AA2 (att 1/2)
+[17:47:32]   tx 0x60ddd6b441..badd69 -> PROCESSING
+[17:47:38]   tx 0x60ddd6b441..badd69 -> DECIDED
+[17:48:07]   tx 0x60ddd6b441..badd69 -> FINALIZED
+[17:48:11] using ProphetSentinel round_id=4 for market_id=20
+[17:48:13] write eco:bounty -> 0x3a4Ba933.fund_signal_bounty_payable val=20000000000000000 as 0x3de43AA2 (att 1/2)
+[17:48:18]   tx 0x8b94d4864f..4fcec6 -> PROCESSING
+[17:48:24]   tx 0x8b94d4864f..4fcec6 -> DECIDED
+[17:48:54]   tx 0x8b94d4864f..4fcec6 -> FINALIZED
+[17:48:58] write eco:forecaster -> 0x3a4Ba933.register_forecaster_signal_payable val=10000000000000000 as 0x35F6cdAd (att 1/2)
+[17:49:03]   tx 0x6a5e6d99e7..310ea5 -> PROCESSING
+[17:49:09]   tx 0x6a5e6d99e7..310ea5 -> DECIDED
+[17:49:38]   tx 0x6a5e6d99e7..310ea5 -> FINALIZED
+[17:49:41] waiting 484s for ProphetSentinel forecast lock
+[17:58:29] write eco:audit -> 0x3a4Ba933.audit_forecaster_swarm val=0 as 0x3de43AA2 (att 1/3)
+[17:58:34]   tx 0xfeb668ecf0..fe4d6d -> PROCESSING
+[18:01:05]   tx 0xfeb668ecf0..fe4d6d -> DECIDED
+[18:01:35]   tx 0xfeb668ecf0..fe4d6d -> FINALIZED
+[18:01:41] write epoch1:propose -> 0x47Bf5055.propose_routing_epoch_payable val=10000000000000000 as 0x3de43AA2 (att 1/2)
+[18:01:46]   tx 0x46059ebc4e..aa3a0f -> PROCESSING
+[18:01:52]   tx 0x46059ebc4e..aa3a0f -> DECIDED
+[18:02:21]   tx 0x46059ebc4e..aa3a0f -> FINALIZED
+[18:02:27] write epoch1:sub_senior -> 0x47Bf5055.subscribe_senior_tranche_payable val=1500000000000000000 as 0x35F6cdAd (att 1/2)
+[18:02:33]   tx 0x033c94f65f..bdc0db -> PROCESSING
+[18:02:39]   tx 0x033c94f65f..bdc0db -> DECIDED
+[18:03:10]   tx 0x033c94f65f..bdc0db -> FINALIZED
+[18:03:15] write epoch1:sub_junior -> 0x47Bf5055.subscribe_junior_tranche_payable val=1000000000000000000 as 0xF91865fe (att 1/2)
+[18:03:20]   tx 0x8a37c68f03..6fcd6f -> PROCESSING
+[18:03:26]   tx 0x8a37c68f03..6fcd6f -> DECIDED
+[18:03:56]   tx 0x8a37c68f03..6fcd6f -> FINALIZED
+[18:04:01] write epoch1:sentinel -> 0x47Bf5055.sync_sentinel_signal val=0 as 0x3de43AA2 (att 1/2)
+[18:04:07]   tx 0x1a754a96ee..b155aa -> PROCESSING
+[18:04:13]   tx 0x1a754a96ee..b155aa -> DECIDED
+[18:04:43]   tx 0x1a754a96ee..b155aa -> FINALIZED
+[18:04:46] waiting 15s for Epoch 1 subscription close
+[18:05:03] grid pgt balance(0x47Bf5055) = 2493750000000000000 (Epoch 1 Grid PGT backing)
+[18:05:10] write epoch1:route -> 0x47Bf5055.execute_epoch_routing val=0 as 0x3de43AA2 (att 1/3)
+[18:05:15]   tx 0x2de61a1791..c460a0 -> PROCESSING
+[18:05:26]   tx 0x2de61a1791..c460a0 -> DECIDED
+[18:05:56]   tx 0x2de61a1791..c460a0 -> FINALIZED
+[18:06:00] Epoch 1 routed: mode=SENTINEL_ACTIVE_YES side=YES alloc_bps=2000 deployed=498750000000000000
+[18:06:02] waiting 909s for ProphetGrid market close
+[18:21:16]   fee estimate note (resolve_market_via_consensus): sim_estimateTransactionFees failed (code=-32000): execution failed
+[18:23:30] write grid:resolve -> 0x31C53838.resolve_market_via_consensus val=0 as 0x3de43AA2 (att 1/3)
+[18:23:36]   tx 0xc433e7d22b..af4cf1 -> PROCESSING
+[18:23:49]   tx 0xc433e7d22b..af4cf1 -> DECIDED
+[18:24:21]   tx 0xc433e7d22b..af4cf1 -> FINALIZED
+[18:24:21]   not accepted: status=FINALIZED result=MAJORITY_AGREE exec=ERROR
+[18:24:40]   fee estimate note (resolve_market_via_consensus): sim_estimateTransactionFees failed (code=-32000): execution failed
+[18:24:51] write grid:resolve -> 0x31C53838.resolve_market_via_consensus val=0 as 0x3de43AA2 (att 2/3)
+[18:24:58]   tx 0xe9527d26d7..b4fd26 -> PROCESSING
+[18:25:10]   tx 0xe9527d26d7..b4fd26 -> DECIDED
+[18:25:40]   tx 0xe9527d26d7..b4fd26 -> FINALIZED
+[18:25:40]   not accepted: status=FINALIZED result=MAJORITY_AGREE exec=ERROR
+[18:26:00]   fee estimate note (resolve_market_via_consensus): sim_estimateTransactionFees failed (code=-32000): execution failed
+[18:26:11] write grid:resolve -> 0x31C53838.resolve_market_via_consensus val=0 as 0x3de43AA2 (att 3/3)
+[18:26:17]   tx 0x2a87979841..34f7d5 -> PROCESSING
+[18:26:29]   tx 0x2a87979841..34f7d5 -> DECIDED
+[18:26:58]   tx 0x2a87979841..34f7d5 -> FINALIZED
+[18:26:58]   not accepted: status=FINALIZED result=MAJORITY_AGREE exec=ERROR
+[18:34:32] reusing deployment 0x47Bf505568DF6f9A51574Fc8b7e119c9e85c9599 (1 epochs)
+[18:34:35] skip epoch1:propose (0x46059ebc4e93df84)
+[18:34:37] skip epoch1:sub_senior (0x033c94f65f7133ac)
+[18:34:37] skip epoch1:sub_junior (0x8a37c68f037a1882)
+[18:34:37] skip epoch1:sentinel (0x1a754a96eec257b5)
+[18:34:39] waiting 15s for Epoch 1 subscription close
+[18:41:03] grid pgt balance(0x47Bf5055) = 1995000000000000000 (Epoch 1 Grid PGT backing)
+[18:42:27] reusing deployment 0x47Bf505568DF6f9A51574Fc8b7e119c9e85c9599 (1 epochs)
+[18:42:38] write epoch1:initiate_claim -> 0x47Bf5055.initiate_grid_claim val=0 as 0x3de43AA2 (att 1/2)
+[18:42:44]   tx 0x4b1daffb53..343cd3 -> PROCESSING
+[18:42:50]   tx 0x4b1daffb53..343cd3 -> DECIDED
+[18:43:19]   tx 0x4b1daffb53..343cd3 -> FINALIZED
+[18:43:28] write epoch1:reconcile -> 0x47Bf5055.reconcile_grid_settlement val=0 as 0x3de43AA2 (att 1/2)
+[18:43:34]   tx 0x910bb7182a..2afe7a -> PROCESSING
+[18:43:45]   tx 0x910bb7182a..2afe7a -> DECIDED
+[18:44:16]   tx 0x910bb7182a..2afe7a -> FINALIZED
+[18:44:20] write epoch1:claim_alice -> 0x47Bf5055.claim_epoch_entitlement val=0 as 0x35F6cdAd (att 1/2)
+[18:44:25]   tx 0x353b525238..3df1f7 -> PROCESSING
+[18:44:31]   tx 0x353b525238..3df1f7 -> DECIDED
+[18:45:00]   tx 0x353b525238..3df1f7 -> FINALIZED
+[18:45:05] write epoch1:claim_bob -> 0x47Bf5055.claim_epoch_entitlement val=0 as 0xF91865fe (att 1/2)
+[18:45:12]   tx 0x218238441b..fe5e4f -> PROCESSING
+[18:45:17]   tx 0x218238441b..fe5e4f -> DECIDED
+[18:45:43]   tx 0x218238441b..fe5e4f -> FINALIZED
+[18:45:54] write epoch1:pgt_alice -> 0x47Bf5055.withdraw_entitled_pgt val=0 as 0x35F6cdAd (att 1/2)
+[18:46:00]   tx 0x8df88ad280..166610 -> PROCESSING
+[18:46:06]   tx 0x8df88ad280..166610 -> DECIDED
+[18:46:36]   tx 0x8df88ad280..166610 -> FINALIZED
+[18:46:39] grid pgt balance(0x35F6cdAd) = 1596250000000000000 (Alice Epoch 1 Grid PGT refund)
+[18:46:43] write epoch1:pgt_bob -> 0x47Bf5055.withdraw_entitled_pgt val=0 as 0xF91865fe (att 1/2)
+[18:46:49]   tx 0x795bdbf804..4eb91a -> PROCESSING
+[18:46:55]   tx 0x795bdbf804..4eb91a -> DECIDED
+[18:47:25]   tx 0x795bdbf804..4eb91a -> FINALIZED
+[18:47:28] grid pgt balance(0xF91865fe) = 997500000000000000 (Bob Epoch 1 Grid PGT refund)
+[18:47:34] write eco2:market -> 0x31C53838.create_market val=0 as 0x3de43AA2 (att 1/2)
+[18:47:40]   tx 0x0da1e8c945..e79013 -> PROCESSING
+[18:47:46]   tx 0x0da1e8c945..e79013 -> DECIDED
+[18:48:16]   tx 0x0da1e8c945..e79013 -> FINALIZED
+[18:48:20] using ProphetGrid winning market_id=21
+[18:48:22] write eco2:counter_stake -> 0x31C53838.acquire_outcome_shares_payable val=200000000000000000 as 0x6E52991a (att 1/2)
+[18:48:28]   tx 0xb497f0e8b1..cf2167 -> PROCESSING
+[18:48:34]   tx 0xb497f0e8b1..cf2167 -> DECIDED
+[18:49:05]   tx 0xb497f0e8b1..cf2167 -> FINALIZED
+[18:49:11]   fee estimate note (create_forecaster_round): sim_estimateTransactionFees failed (code=-32000): execution failed
+[18:49:20] write eco2:round -> 0x3a4Ba933.create_forecaster_round val=0 as 0x3de43AA2 (att 1/2)
+[18:49:26]   tx 0xf8dbd4fee7..0534e8 -> PROCESSING
+[18:49:32]   tx 0xf8dbd4fee7..0534e8 -> DECIDED
+[18:49:57]   tx 0xf8dbd4fee7..0534e8 -> FINALIZED
+[18:49:57]   not accepted: status=FINALIZED result=MAJORITY_AGREE exec=ERROR
+[18:50:14]   fee estimate note (create_forecaster_round): sim_estimateTransactionFees failed (code=-32000): execution failed
+[18:50:24] write eco2:round -> 0x3a4Ba933.create_forecaster_round val=0 as 0x3de43AA2 (att 2/2)
+[18:50:29]   tx 0xf4f5cdf8da..b97329 -> PROCESSING
+[18:50:35]   tx 0xf4f5cdf8da..b97329 -> DECIDED
+[18:51:06]   tx 0xf4f5cdf8da..b97329 -> FINALIZED
+[18:51:06]   not accepted: status=FINALIZED result=MAJORITY_AGREE exec=ERROR
+[18:54:24] reusing deployment 0x47Bf505568DF6f9A51574Fc8b7e119c9e85c9599 (1 epochs)
+[18:54:32] write eco2:market -> 0x31C53838.create_market val=0 as 0x3de43AA2 (att 1/2)
+[18:54:41]   tx 0xdf5b708122..cd0b99 -> DECIDED
+[18:55:15]   tx 0xdf5b708122..cd0b99 -> FINALIZED
+[18:55:19] using ProphetGrid winning market_id=22
+[18:55:22] write eco2:counter_stake -> 0x31C53838.acquire_outcome_shares_payable val=200000000000000000 as 0x6E52991a (att 1/2)
+[18:55:31]   tx 0xfea370103f..99e2eb -> DECIDED
+[18:56:02]   tx 0xfea370103f..99e2eb -> FINALIZED
+[18:56:09] write eco2:round -> 0x3a4Ba933.create_forecaster_round val=0 as 0x3de43AA2 (att 1/2)
+[18:56:16]   tx 0xb00b7c6148..f87d4a -> PROCESSING
+[18:56:25]   tx 0xb00b7c6148..f87d4a -> DECIDED
+[18:56:56]   tx 0xb00b7c6148..f87d4a -> FINALIZED
+[18:57:01] using ProphetSentinel round_id=5 for market_id=22
+[18:57:03] write eco2:bounty -> 0x3a4Ba933.fund_signal_bounty_payable val=20000000000000000 as 0x3de43AA2 (att 1/2)
+[18:57:11]   tx 0x756fd992d9..49f728 -> PROCESSING
+[18:57:18]   tx 0x756fd992d9..49f728 -> DECIDED
+[18:57:47]   tx 0x756fd992d9..49f728 -> FINALIZED
+[18:57:54] write eco2:forecaster -> 0x3a4Ba933.register_forecaster_signal_payable val=10000000000000000 as 0x35F6cdAd (att 1/2)
+[18:58:03]   tx 0x55013bd2b8..ba2f9d -> PROCESSING
+[18:58:14]   tx 0x55013bd2b8..ba2f9d -> DECIDED
+[18:58:44]   tx 0x55013bd2b8..ba2f9d -> FINALIZED
+[18:58:47] waiting 462s for ProphetSentinel Round #2 forecast lock
+[19:06:42]   fee estimate note (audit_forecaster_swarm): sim_estimateTransactionFees failed (code=-32603): GenVM internal error
+[19:07:23] write eco2:audit -> 0x3a4Ba933.audit_forecaster_swarm val=0 as 0x3de43AA2 (att 1/3)
+[19:07:34]   tx 0xd654bc298f..4eab7b -> PROCESSING
+[19:08:48]   tx 0xd654bc298f..4eab7b -> DECIDED
+[19:09:21]   tx 0xd654bc298f..4eab7b -> FINALIZED
+[19:09:26] write epoch2:propose -> 0x47Bf5055.propose_routing_epoch_payable val=10000000000000000 as 0x3de43AA2 (att 1/2)
+[19:09:35]   tx 0xad1acc9816..102be6 -> PROCESSING
+[19:09:41]   tx 0xad1acc9816..102be6 -> DECIDED
+[19:10:09]   tx 0xad1acc9816..102be6 -> FINALIZED
+[19:10:14] write epoch2:sub_senior -> 0x47Bf5055.subscribe_senior_tranche_payable val=1500000000000000000 as 0x35F6cdAd (att 1/2)
+[19:10:21]   tx 0x3ff2fa6e23..721c0e -> DECIDED
+[19:10:51]   tx 0x3ff2fa6e23..721c0e -> FINALIZED
+[19:10:57] write epoch2:sub_junior -> 0x47Bf5055.subscribe_junior_tranche_payable val=1000000000000000000 as 0xF91865fe (att 1/2)
+[19:11:03]   tx 0xc3e2932d31..425176 -> PROCESSING
+[19:11:09]   tx 0xc3e2932d31..425176 -> DECIDED
+[19:11:42]   tx 0xc3e2932d31..425176 -> FINALIZED
+[19:11:47] write epoch2:sentinel -> 0x47Bf5055.sync_sentinel_signal val=0 as 0x3de43AA2 (att 1/2)
+[19:11:54]   tx 0x6a42985db5..f8f6d2 -> PROCESSING
+[19:12:00]   tx 0x6a42985db5..f8f6d2 -> DECIDED
+[19:12:30]   tx 0x6a42985db5..f8f6d2 -> FINALIZED
+[19:12:34] waiting 15s for Epoch 2 subscription close
+[19:12:51] grid pgt balance(0x47Bf5055) = 2493750000000000000 (Epoch 2 Grid PGT backing)
+[19:12:56] write epoch2:route -> 0x47Bf5055.execute_epoch_routing val=0 as 0x3de43AA2 (att 1/3)
+[19:13:04]   tx 0x842bf1ec80..8ac1c7 -> PROCESSING
+[19:13:16]   tx 0x842bf1ec80..8ac1c7 -> DECIDED
+[19:13:43]   tx 0x842bf1ec80..8ac1c7 -> FINALIZED
+[19:13:46] Epoch 2 routed: mode=SENTINEL_ACTIVE_YES side=YES alloc_bps=2000 deployed=498750000000000000
+[19:13:48] waiting 964s for ProphetGrid Market #2 close
+[19:29:55]   fee estimate note (resolve_market_via_consensus): Fee policy estimation is not supported on this chain (missing fee_manager_contract and sim_getFeeConfig).
+[19:30:18] write grid2:resolve -> 0x31C53838.resolve_market_via_consensus val=0 as 0x3de43AA2 (att 1/3)
+[19:30:24]   tx 0xf8adfb66cf..b529e0 -> PROCESSING
+[19:30:42]   tx 0xf8adfb66cf..b529e0 -> DECIDED
+[19:31:12]   tx 0xf8adfb66cf..b529e0 -> FINALIZED
+[19:31:16] waiting 81s for ProphetGrid Market #2 challenge deadline
+[19:32:41] write grid2:finalize -> 0x31C53838.finalize_market_settlement val=0 as 0x3de43AA2 (att 1/2)
+[19:32:49]   tx 0x40dbb3c4ac..22a574 -> PROCESSING
+[19:32:55]   tx 0x40dbb3c4ac..22a574 -> DECIDED
+[19:33:26]   tx 0x40dbb3c4ac..22a574 -> FINALIZED
+[19:33:35] write epoch2:initiate_claim -> 0x47Bf5055.initiate_grid_claim val=0 as 0x3de43AA2 (att 1/2)
+[19:33:40]   tx 0x500302c08b..6211f9 -> PROCESSING
+[19:33:46]   tx 0x500302c08b..6211f9 -> DECIDED
+[19:34:20]   tx 0x500302c08b..6211f9 -> FINALIZED
+[19:34:32] write epoch2:reconcile -> 0x47Bf5055.reconcile_grid_settlement val=0 as 0x3de43AA2 (att 1/2)
+[19:34:39]   tx 0xd0efdf9266..7981b0 -> PROCESSING
+[19:34:45]   tx 0xd0efdf9266..7981b0 -> DECIDED
+[19:35:16]   tx 0xd0efdf9266..7981b0 -> FINALIZED
+[19:35:27] write epoch2:claim_alice -> 0x47Bf5055.claim_epoch_entitlement val=0 as 0x35F6cdAd (att 1/2)
+[19:35:35]   tx 0x12df1ce898..978bca -> PROCESSING
+[19:35:41]   tx 0x12df1ce898..978bca -> DECIDED
+[19:36:14]   tx 0x12df1ce898..978bca -> FINALIZED
+[19:36:19] write epoch2:claim_bob -> 0x47Bf5055.claim_epoch_entitlement val=0 as 0xF91865fe (att 1/2)
+[19:36:26]   tx 0xc561610689..1fe1ec -> PROCESSING
+[19:36:33]   tx 0xc561610689..1fe1ec -> DECIDED
+[19:37:02]   tx 0xc561610689..1fe1ec -> FINALIZED
+[19:37:16] write epoch2:pgt_alice_part1 -> 0x47Bf5055.withdraw_entitled_pgt val=0 as 0x35F6cdAd (att 1/2)
+[19:37:21] retry 1/7 submit epoch2:pgt_alice_part1: Transaction failed: Request to https://studio.genlayer.com/api failed: HTTPSConnectionPool(host='studio.genlay
+[19:37:31]   tx 0x0299e865f9..518cf8 -> DECIDED
+[19:38:02]   tx 0x0299e865f9..518cf8 -> FINALIZED
+[19:38:09] write epoch2:pgt_alice_part2 -> 0x47Bf5055.withdraw_entitled_pgt val=0 as 0x35F6cdAd (att 1/2)
+[19:38:15]   tx 0x55bb9b3096..4d4682 -> PROCESSING
+[19:38:21]   tx 0x55bb9b3096..4d4682 -> DECIDED
+[19:38:51]   tx 0x55bb9b3096..4d4682 -> FINALIZED
+[19:38:56] write epoch2:pgt_bob -> 0x47Bf5055.withdraw_entitled_pgt val=0 as 0xF91865fe (att 1/2)
+[19:39:03]   tx 0xa78d1c216b..8e05cd -> PROCESSING
+[19:39:09]   tx 0xa78d1c216b..8e05cd -> DECIDED
+[19:39:40]   tx 0xa78d1c216b..8e05cd -> FINALIZED
+[19:39:43] grid pgt balance(0x35F6cdAd) = 3275031250000000000 (Alice Epoch 2 Grid PGT payout)
+[19:39:44] grid pgt balance(0xF91865fe) = 1995000000000000000 (Bob Epoch 2 Grid PGT payout)
+[19:39:46] write sweep:main -> 0x47Bf5055.claim_refundable_balance val=0 as 0x3de43AA2 (att 1/2)
+[19:39:52]   tx 0x47dd3e4e23..91f117 -> PROCESSING
+[19:39:58]   tx 0x47dd3e4e23..91f117 -> DECIDED
+[19:40:29]   tx 0x47dd3e4e23..91f117 -> FINALIZED
+[19:40:34] write sweep:alice -> 0x47Bf5055.claim_refundable_balance val=0 as 0x35F6cdAd (att 1/2)
+[19:40:43]   tx 0x4dfc715a5d..619d38 -> PROCESSING
+[19:40:49]   tx 0x4dfc715a5d..619d38 -> DECIDED
+[19:41:19]   tx 0x4dfc715a5d..619d38 -> FINALIZED
+[19:41:24] write sweep:bob -> 0x47Bf5055.claim_refundable_balance val=0 as 0xF91865fe (att 1/2)
+[19:41:30]   tx 0xddc55ae2d9..37c232 -> PROCESSING
+[19:41:35]   tx 0xddc55ae2d9..37c232 -> DECIDED
+[19:42:08]   tx 0xddc55ae2d9..37c232 -> FINALIZED
+[19:42:10] building on-chain evidence
+[19:42:15] invariants ok=True, txs=57, native_custody=0
