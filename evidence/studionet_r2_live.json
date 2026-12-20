@@ -1,0 +1,82 @@
+{
+  "contract_address": "0x7944C0168f98F2ebe8729666072b919310b94Cd7",
+  "deploy_tx": "0xb7d461f812a0b8bac7908c3593b111c97a9d6a77b3234cfa08f7c3eb46bff19d",
+  "runner_pin": "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6",
+  "open_epoch_id": "1",
+  "market_id": "25",
+  "sentinel_round_id": "4",
+  "subscription_window_seconds": 604800,
+  "transactions": [
+    {
+      "step": "deploy",
+      "tx_hash": "0xb7d461f812a0b8bac7908c3593b111c97a9d6a77b3234cfa08f7c3eb46bff19d",
+      "status": null,
+      "contract_address": "0x7944C0168f98F2ebe8729666072b919310b94Cd7"
+    },
+    {
+      "step": "partial:dep",
+      "tx_hash": "0x46e35cb77d448635f19dd032344c223e3abda597bdc86e19fe62e631eedd2f12",
+      "status": "FINALIZED"
+    },
+    {
+      "step": "partial:w1",
+      "tx_hash": "0x2ed1e5905b9eaf58221044601f2092e1370df2fa47f9e60e26b3a6fc1fcbedce",
+      "status": "FINALIZED"
+    },
+    {
+      "step": "softfail:bond",
+      "tx_hash": "0xf70c4daa6fa26c984bc40d1aebfc0ca6bbc3ea70830296b0d8f242eb6c4784f5",
+      "status": "FINALIZED"
+    },
+    {
+      "step": "softfail:refund",
+      "tx_hash": "0x2376b4fd293b7fc21c519479817497d79164920487c92a2c190014f0bd322034",
+      "status": "FINALIZED"
+    },
+    {
+      "step": "epoch1:propose",
+      "tx_hash": "0x4ee7d97a22169a1afb03b57e4d2d4a6f336b5b3c23a1bb550bea7d9795528d62",
+      "status": "FINALIZED"
+    },
+    {
+      "step": "epoch1:sub_senior",
+      "tx_hash": "0x23b020e589b931ffe87f636bfaa1cb8de2212462c6995fbf55de11fc17d667c2",
+      "status": "FINALIZED"
+    },
+    {
+      "step": "epoch1:sub_junior",
+      "tx_hash": "0x0e88a998fec1e067dbcbbb91782cefa946bd20aea774875ba9787d1df62683db",
+      "status": "FINALIZED"
+    },
+    {
+      "step": "epoch1:sync_sentinel",
+      "tx_hash": "0x34e73e247d064e4cc99eb005f0f651556da1ed2847369c3b1983cbc4e6a43be0",
+      "status": "FINALIZED"
+    }
+  ],
+  "summary_ok": true,
+  "checks": {
+    "native_custody_partition_exact": true,
+    "zero_stranded_residue": true,
+    "pgt_domain_isolated": true
+  },
+  "epoch1_phase": "COLLECTING_SUBSCRIPTIONS",
+  "native_custody_balance": "10750000000000000",
+  "partition": {
+    "claimable_wei": "0",
+    "locked_bond_wei": "10000000000000000",
+    "yield_pool_wei": "750000000000000"
+  },
+  "telemetry": {
+    "unique_depositors": "2",
+    "depositor_addresses": [
+      "0x35f6cdadeb62f17c3407bc76e36ab579c52f469d",
+      "0xf91865fec584622cf2c2717be10c8e5eedbd7dbf"
+    ],
+    "total_epochs": "1",
+    "routed_positions_count": "0",
+    "reconciled_epochs_count": "0"
+  },
+  "explorer": "https://explorer-studio.genlayer.com/address/0x7944C0168f98F2ebe8729666072b919310b94Cd7",
+  "recorded_at": "2026-12-20T19:02:50+00:00"
+}

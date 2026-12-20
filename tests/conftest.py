@@ -108,6 +108,7 @@ class MockEcosystem:
                 "status": "AUDITED",
                 "quantized_source_authenticity_bps": 10000,
                 "ensemble_probability_bps": 8000,
+                "quantized_brier_accuracy_bps": None,
                 "agents": [
                     {"address": "0x" + "1" * 40, "fabricated": False, "source_bps": 10000, "probability_bps": 8000}
                 ],
@@ -227,9 +228,9 @@ class _GridView:
         m = self.eco.markets[mid]
         est = 0
         if m["status"] == "FINALIZED" and m["mode"] == "PAYOUT":
-            if m["yes_payout_bps"] > 0 and sh["YES"] > 0:
+            if (m.get("yes_payout_bps") or 0) > 0 and sh["YES"] > 0:
                 est += max(sh["YES"], sh["YES"] * m.get("payout_multiplier_bps", 10000) // 10000)
-            if m["no_payout_bps"] > 0 and sh["NO"] > 0:
+            if (m.get("no_payout_bps") or 0) > 0 and sh["NO"] > 0:
                 est += max(sh["NO"], sh["NO"] * m.get("payout_multiplier_bps", 10000) // 10000)
         return json.dumps(
             {

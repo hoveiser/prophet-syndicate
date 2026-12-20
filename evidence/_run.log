@@ -241,3 +241,38 @@
 [20:29:52]   tx 0x7a317d8079..405c03 -> FINALIZED
 [20:29:54] building on-chain evidence
 [20:30:00] invariants ok=True, txs=48, native_custody=0
+[22:26:07]   tx 0xb7d461f812..bff19d -> PROCESSING
+[22:26:14]   tx 0xb7d461f812..bff19d -> DECIDED
+[22:26:38]   tx 0xb7d461f812..bff19d -> FINALIZED
+[22:26:41] write partial:dep -> 0x7944C016.deposit_principal_payable val=50000000000000000 as 0x35F6cdAd (att 1/2)
+[22:26:47]   tx 0x46e35cb77d..dd2f12 -> PROCESSING
+[22:26:53]   tx 0x46e35cb77d..dd2f12 -> DECIDED
+[22:27:23]   tx 0x46e35cb77d..dd2f12 -> FINALIZED
+[22:27:29] write partial:w1 -> 0x7944C016.withdraw_principal_pgt val=0 as 0x35F6cdAd (att 1/2)
+[22:27:34]   tx 0x2ed1e5905b..cbedce -> PROCESSING
+[22:27:40]   tx 0x2ed1e5905b..cbedce -> DECIDED
+[22:28:10]   tx 0x2ed1e5905b..cbedce -> FINALIZED
+[22:28:15] write softfail:bond -> 0x7944C016.propose_routing_epoch_payable val=5000000000000000 as 0xF91865fe (att 1/2)
+[22:28:21]   tx 0xf70c4daa6f..4784f5 -> PROCESSING
+[22:28:27]   tx 0xf70c4daa6f..4784f5 -> DECIDED
+[22:28:57]   tx 0xf70c4daa6f..4784f5 -> FINALIZED
+[22:29:01] write softfail:refund -> 0x7944C016.withdraw_refund val=0 as 0xF91865fe (att 1/2)
+[22:29:07]   tx 0x2376b4fd29..322034 -> PROCESSING
+[22:29:13]   tx 0x2376b4fd29..322034 -> DECIDED
+[22:29:43]   tx 0x2376b4fd29..322034 -> FINALIZED
+[22:29:48] write epoch1:propose -> 0x7944C016.propose_routing_epoch_payable val=10000000000000000 as 0x3de43AA2 (att 1/2)
+[22:29:55]   tx 0x4ee7d97a22..528d62 -> PROCESSING
+[22:30:01]   tx 0x4ee7d97a22..528d62 -> DECIDED
+[22:30:31]   tx 0x4ee7d97a22..528d62 -> FINALIZED
+[22:30:36] write epoch1:sub_senior -> 0x7944C016.subscribe_senior_tranche_payable val=200000000000000000 as 0x35F6cdAd (att 1/2)
+[22:30:41]   tx 0x23b020e589..d667c2 -> PROCESSING
+[22:30:47]   tx 0x23b020e589..d667c2 -> DECIDED
+[22:31:12]   tx 0x23b020e589..d667c2 -> FINALIZED
+[22:31:17] write epoch1:sub_junior -> 0x7944C016.subscribe_junior_tranche_payable val=100000000000000000 as 0xF91865fe (att 1/2)
+[22:31:23]   tx 0x0e88a998fe..2683db -> PROCESSING
+[22:31:28]   tx 0x0e88a998fe..2683db -> DECIDED
+[22:31:59]   tx 0x0e88a998fe..2683db -> FINALIZED
+[22:32:05] write epoch1:sync_sentinel -> 0x7944C016.sync_sentinel_signal val=0 as 0x3de43AA2 (att 1/2)
+[22:32:11]   tx 0x34e73e247d..a43be0 -> PROCESSING
+[22:32:17]   tx 0x34e73e247d..a43be0 -> DECIDED
+[22:32:46]   tx 0x34e73e247d..a43be0 -> FINALIZED

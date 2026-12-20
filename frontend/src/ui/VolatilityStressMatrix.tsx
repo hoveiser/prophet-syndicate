@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { GEN } from "../config";
-import { computeSentinelRoutingPlan, formatGen, snapGrid, wei } from "../lib/model";
+import { computeSentinelRoutingPlan, formatGen, safeWholeGen, snapGrid, wei } from "../lib/model";
 import type { EpochState, Summary } from "../types";
 
 interface Props {
@@ -20,8 +20,8 @@ export function VolatilityStressMatrix({ summary, activeEpoch }: Props) {
   const [seniorGen, setSeniorGen] = useState(6);
   const [juniorGen, setJuniorGen] = useState(3);
 
-  const seniorPool = BigInt(Math.max(0, seniorGen)) * GEN;
-  const juniorPool = BigInt(Math.max(0, juniorGen)) * GEN;
+  const seniorPool = safeWholeGen(seniorGen) * GEN;
+  const juniorPool = safeWholeGen(juniorGen) * GEN;
   const preview = computeSentinelRoutingPlan(sentinelAuthBps, sentinelProbBps, volRegimeBps, seniorPool, juniorPool);
 
   const primaryFeed = summary?.macro_feed_url || "https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX";

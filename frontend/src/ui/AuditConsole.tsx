@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { BAND_SHORT, EXPLORER_URL, GEN, PHASE_LABEL } from "../config";
 import type { DeskHandle } from "../lib/chain";
-import { countdown, formatGen, shortAddress, wei } from "../lib/model";
+import { countdown, formatGen, safeWholeGen, shortAddress, wei } from "../lib/model";
 import type { EpochState, Summary } from "../types";
 
 type Act = (label: string, functionName: string, args?: unknown[], valueWei?: bigint) => Promise<void>;
@@ -164,15 +164,15 @@ export function AuditConsole({ summary, desk, busy, intakeEpoch, onAct, minSubsc
             <div className="mt-2 grid grid-cols-2 gap-2">
               <button
                 className="action"
-                disabled={!writable || !intakeEpoch || seniorStake * Number(GEN) < Number(minSubscription) || Boolean(busy)}
-                onClick={() => void onAct("senior subscription", "subscribe_senior_tranche_payable", [], BigInt(seniorStake) * GEN)}
+                disabled={!writable || !intakeEpoch || safeWholeGen(seniorStake) * GEN < minSubscription || Boolean(busy)}
+                onClick={() => void onAct("senior subscription", "subscribe_senior_tranche_payable", [], safeWholeGen(seniorStake) * GEN)}
               >
                 fund senior tranche
               </button>
               <button
                 className="action-junior"
-                disabled={!writable || !intakeEpoch || juniorStake * Number(GEN) < Number(minSubscription) || Boolean(busy)}
-                onClick={() => void onAct("junior subscription", "subscribe_junior_tranche_payable", [], BigInt(juniorStake) * GEN)}
+                disabled={!writable || !intakeEpoch || safeWholeGen(juniorStake) * GEN < minSubscription || Boolean(busy)}
+                onClick={() => void onAct("junior subscription", "subscribe_junior_tranche_payable", [], safeWholeGen(juniorStake) * GEN)}
               >
                 fund junior sleeve
               </button>

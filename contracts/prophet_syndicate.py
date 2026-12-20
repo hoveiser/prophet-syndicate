@@ -59,6 +59,22 @@ def _jnum(v) -> int:
  return int(h) if h.isdigit() else -1
 
 
+def _jnum_strict(v) -> int:
+ if isinstance(v, bool) or v is None: return -1
+ if isinstance(v, int): return v if v >= 0 else -1
+ if isinstance(v, str):
+  s = v.strip()
+  return int(s) if s.isdigit() else -1
+ return -1
+
+
+def _req_int(d: dict, k: str, lo: int = 0, hi: int = 10 ** 36) -> int:
+ if not isinstance(d, dict) or k not in d: _fail(FAIL_CLOSED + ": missing " + k)
+ n = _jnum_strict(d[k])
+ if n < lo or n > hi: _fail(FAIL_CLOSED + ": invalid " + k)
+ return n
+
+
 def _snap(v) -> int:
  n = _jnum(v)
  return -1 if (n < 0 or n > BPS) else min(((n + 125) // 250) * 250, BPS)
@@ -415,15 +431,28 @@ class ProphetSyndicate(gl.Contract):
  def _read_sentinel_round(self, rk: str, expected_mid: str) -> tuple:
   res = gl.get_contract_at(_addr(self.prophet_sentinel_address)).view().get_round(rk)
   if isinstance(res, str): res = json.loads(_clean_json_str(res, 6000))
-  _req(isinstance(res, dict) and str(res.get("status", "")) in S_AUD_OK, "sentinel round not audited")
-  _req(str(res.get("market_id", "")).strip() == str(expected_mid), "sentinel market_id mismatch")
-  ver = sum(1 for a in (res.get("agents") or []) if isinstance(a, dict) and not bool(a.get("fabricated", False)) and _jnum(a.get("source_bps", 0)) >= 7000)
+  _req(isinstance(res, dict) and "status" in res and "market_id" in res and "agents" in res, "EVIDENCE_UNAVAILABLE_FAIL_CLOSED: sentinel fields missing", EX)
+  st = str(res["status"])
+  _req(st in S_AUD_OK, "sentinel round not audited")
+  _req(str(res["market_id"]).strip() == str(expected_mid), "sentinel market_id mismatch")
+  agents = res["agents"]
+  _req(isinstance(agents, list), "EVIDENCE_UNAVAILABLE_FAIL_CLOSED: sentinel agents invalid", EX)
+  ver = 0
+  for a in agents:
+   if not isinstance(a, dict): continue
+   if "fabricated" not in a or not isinstance(a["fabricated"], bool): _fail(FAIL_CLOSED + ": missing agent fabricated")
+   sb = _req_int(a, "source_bps", 0, BPS)
+   if not a["fabricated"] and sb >= 7000: ver += 1
   _req(ver > 0, "zero verified forecasters")
-  auth, prob = _jnum(res.get("quantized_source_authenticity_bps")), _jnum(res.get("ensemble_probability_bps"))
-  _req(0 <= auth <= BPS and 0 <= prob <= BPS, "sentinel metrics out of range")
-  raw_brier = res.get("quantized_brier_accuracy_bps")
-  brier = auth if raw_brier is None else _jnum(raw_brier)
-  _req(0 <= brier <= BPS, "sentinel brier out of range")
+  auth = _req_int(res, "quantized_source_authenticity_bps", 0, BPS)
+  prob = _req_int(res, "ensemble_probability_bps", 0, BPS)
+  if "quantized_brier_accuracy_bps" not in res: _fail(FAIL_CLOSED + ": missing quantized_brier_accuracy_bps")
+  raw_brier = res["quantized_brier_accuracy_bps"]
+  if raw_brier is None:
+   if st not in ("AUDITED", "EXECUTION_PENDING", "OUTCOME_PENDING"): _fail(FAIL_CLOSED + ": null brier on calibrated round")
+   brier = auth
+  else:
+   brier = _req_int(res, "quantized_brier_accuracy_bps", 0, BPS)
   return auth, prob, brier, ver
 
  @gl.public.write
@@ -461,9 +490,11 @@ class ProphetSyndicate(gl.Contract):
 
   c = gl.eq_principle.prompt_comparative(lfn, PRINCIPLE)
   _req(isinstance(c, dict), "consensus not object", EL)
-  if c.get("evidence_verification_status") != "VERIFIED_DUAL_SOURCE" or not c.get("primary_source_verified") or not c.get("secondary_source_verified"):
+  if c.get("evidence_verification_status") != "VERIFIED_DUAL_SOURCE" or c.get("primary_source_verified") is not True or c.get("secondary_source_verified") is not True:
    _fail(FAIL_CLOSED)
-  v, t = _jnum(c.get("quantized_vol_bps")), _jnum(c.get("quantized_tail_risk_bps"))
+  v = _req_int(c, "quantized_vol_bps", 0, BPS)
+  t = _req_int(c, "quantized_tail_risk_bps", 0, BPS)
+  if v % 250 != 0 or t % 250 != 0: _fail(FAIL_CLOSED + ": off 250-bps grid")
   pl = _compute_routing_plan(sa, sb, max(v, t), sp, jp, sbr)
   mod = {"evidence_verification_status": "VERIFIED_DUAL_SOURCE", "primary_source_verified": True, "secondary_source_verified": True, "quantized_vol_bps": v, "quantized_tail_risk_bps": t, **pl}
   for k in mod: _req(str(c.get(k)) == str(mod.get(k)), "consensus mismatch on " + k)
@@ -473,7 +504,8 @@ class ProphetSyndicate(gl.Contract):
   if tot > 0 and ep is None:
    g = self._grid()
    mk = json.loads(_clean_json_str(g.view().get_market(r.market_id), 6000))
-   _req(str(mk.get("status", "")) == "OPEN" and bool(mk.get("can_trade", False)), "ProphetGrid market not open")
+   _req(isinstance(mk, dict) and "status" in mk and "can_trade" in mk and isinstance(mk["can_trade"], bool), "EVIDENCE_UNAVAILABLE_FAIL_CLOSED: market state missing", EX)
+   _req(str(mk["status"]) == "OPEN" and mk["can_trade"] is True, "ProphetGrid market not open")
    pb = _u(g.view().token_balance_of(self._shx()))
    _req(pb >= tot, "insufficient Grid PGT balance")
    g.emit(on="finalized").buy_outcome_shares(str(r.market_id), str(pl["routed_side"]), u256(tot))
@@ -533,11 +565,13 @@ class ProphetSyndicate(gl.Contract):
    g.emit(on="finalized").claim_refund(pos.market_id); pos.claim_mode = "REFUND"
    exp_cap = _u(pos.pgt_deployed)
   else:
-   sb = _u(mk.get("yes_payout_bps" if pos.routed_side == "YES" else "no_payout_bps", 0))
-   est = _u(pv.get("estimated_payout", 0))
+   side_k = "yes_payout_bps" if pos.routed_side == "YES" else "no_payout_bps"
+   bud_k = "yes_budget" if pos.routed_side == "YES" else "no_budget"
+   sb = _req_int(mk, side_k, 0, BPS)
+   est = _req_int(pv, "estimated_payout")
    if sb > 0 and est > 0:
     g.emit(on="finalized").claim_market_winnings(pos.market_id); pos.claim_mode = "PAYOUT"
-    mkt_cap = _u(mk.get("yes_budget" if pos.routed_side == "YES" else "no_budget", 0)) or _u(mk.get("pot", 0))
+    mkt_cap = _req_int(mk, bud_k) if bud_k in mk else _req_int(mk, "pot")
     exp_cap = min(est, mkt_cap) if mkt_cap > 0 else est
    else:
     pos.claim_mode = "LOSS"
@@ -556,15 +590,17 @@ class ProphetSyndicate(gl.Contract):
   g, mk, pv, _ip, _ir = self._mkt_state(pos.market_id)
   dl = max(0, _u(g.view().token_balance_of(self._shx())) - _u(pos.pre_claim_grid_pgt_balance))
   if pos.claim_mode == "LOSS":
-   sb = _u(mk.get("yes_payout_bps" if pos.routed_side == "YES" else "no_payout_bps", 0))
-   _req(str(mk.get("mode", "")) == "PAYOUT" and sb == 0, "market disagrees with loss")
+   side_k = "yes_payout_bps" if pos.routed_side == "YES" else "no_payout_bps"
+   sb = _req_int(mk, side_k, 0, BPS)
+   _req("mode" in mk and str(mk["mode"]) == "PAYOUT" and sb == 0, "market disagrees with loss")
    ver = 0
   else:
-   _req(_u(pv.get("yes_shares", 0)) + _u(pv.get("no_shares", 0)) == 0, "Grid claim shares still uncleared")
+   _req(_req_int(pv, "yes_shares") + _req_int(pv, "no_shares") == 0, "Grid claim shares still uncleared")
    _req(dl > 0, "observed Grid return delta is 0")
    cap = _u(pos.expected_payout_cap)
    if cap == 0:
-    cap = _u(pos.pgt_deployed) if pos.claim_mode == "REFUND" else (_u(mk.get("yes_budget" if pos.routed_side == "YES" else "no_budget", 0)) or _u(mk.get("pot", 0)))
+    bud_k = "yes_budget" if pos.routed_side == "YES" else "no_budget"
+    cap = _u(pos.pgt_deployed) if pos.claim_mode == "REFUND" else (_req_int(mk, bud_k) if bud_k in mk else _req_int(mk, "pot"))
    ver = min(dl, cap) if cap > 0 else dl
 
   pos.verified_grid_return_pgt, pos.reconciled = u256(ver), True

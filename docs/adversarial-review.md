@@ -2,8 +2,8 @@
 
 Date: 2026-12-20
 Contract: `contracts/prophet_syndicate.py` (runner `py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6`)
-Deployed: `0xf0F92FEC3D4f32EFa5CF1e907A693390E5D5bf5a` (GenLayer Studionet, Chain ID 61999)
-Baseline Comparison: Previous release `e9d744c` (`0x47Bf505568DF6f9A51574Fc8b7e119c9e85c9599`)
+Deployed: `0x7944C0168f98F2ebe8729666072b919310b94Cd7` (GenLayer Studionet, Chain ID 61999, open Epoch 1 live with 7-day subscription window)
+Baseline Comparison: Previous release `4f2bf03` (`0xf0F92FEC3D4f32EFa5CF1e907A693390E5D5bf5a`, full Epoch 2 settlement lifecycle)
 Linked Ecosystem Contracts:
 - `ProphetSentinel`: `0x3BD364D41fCa43c4a3D533eCb445C58316Cf4e17`
 - `ProphetGrid`: `0x31C53838fF49168128D772625e34d3D2F7e11116`
@@ -49,6 +49,9 @@ This release remediates all three Steward rejection defects for `ProphetSyndicat
 - Dual-source external reads (`macro_feed_url`, `market_depth_url`) sanitize output (`<>{}` stripped for text, `<` `>` control chars and `</` defused for JSON strings, max 6000 chars) and fail closed with `[EXTERNAL] EVIDENCE_UNAVAILABLE_FAIL_CLOSED` if fewer than 32 chars.
 - Quantized volatility/tail metrics and derived routing splits are checked for exact match against `_compute_routing_plan` after `gl.eq_principle.prompt_comparative`.
 - Direct-mode tests exercise only the leader path; live `studionet` execution provides validator consensus proof.
+- **Strict Missing/Null Field Audit (`DePINCoverageVerifier` pattern):** Added `_jnum_strict` and `_req_int` across `_read_sentinel_round` (`status`, `market_id`, `agents`, `fabricated`, `source_bps`, `quantized_source_authenticity_bps`, `ensemble_probability_bps`, `quantized_brier_accuracy_bps`), `execute_epoch_routing` (fixing silent clamp of missing/invalid `quantized_vol_bps`/`quantized_tail_risk_bps` before `_compute_routing_plan`), `initiate_grid_claim`, and `reconcile_grid_settlement`. Verified by `test_103`-`test_108`.
+- **Frontend View-Key Parity & `BigInt` Guards (`ArenaVeritas` pattern):** Added `safeWholeGen` and hardened `wei`/`readScalar`. Replaced unguarded `BigInt(...)` on raw form state in `AuditConsole.tsx` and `VolatilityStressMatrix.tsx`. Extended `scripts/verify_frontend_abi_parity.py` to check 95 view-response key accesses (`summary`, `holder`, `epoch`, `position`, `telemetry`) with `0` mismatches.
+- **GenVM v0.4 Runner Header Check (`kzybg95...`):** Probed `py-genlayer:kzybg95x1gn21dw72m7hyg0maaap04n4nx55j9yt6fkdqxtz6bz0` on `studionet` (`v0.4.0-rc1-x86_64-linux-release`). It failed schema loading with `NameError: name 'gl' is not defined` (under `from genlayer import *`) and `ModuleNotFoundError: No module named 'genlayer.gl'` (under `import genlayer.gl as gl`). Kept `py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6`, matching live `ProphetSentinel` and `ProphetGrid`.
 
 ---
 
@@ -56,8 +59,10 @@ This release remediates all three Steward rejection defects for `ProphetSyndicat
 
 | Check | Command / Scope | Result | Status |
 |---|---|---|---|
-| Static Analysis | `genvm-lint check contracts/prophet_syndicate.py` | 0 errors (21 methods: 5 view, 16 write) | PASS |
-| Direct Mode Suite | `pytest -q` (`genlayer-test==0.29.2`) | 102 passed | PASS |
+| StudioNet Schema | `gen_getContractSchemaForCode` on `studio.genlayer.com/api` | OK (21 methods) | PASS |
+| Static Analysis | `genvm-lint lint contracts/prophet_syndicate.py` | 3 checks passed (note: local `genvm-lint` cache lacks `1jb45aa8` tarball) | PASS |
+| Direct Mode Suite | `pytest -q` (`genlayer-test==0.29.2`, `genlayer-py==0.16.3`) | 108 passed | PASS |
 | Frontend Build | `npm run build --prefix frontend` (`genlayer-js@2.2.1`) | `tsc --noEmit && vite build` clean | PASS |
-| Frontend ABI Parity | `python scripts/verify_frontend_abi_parity.py` | 0 mismatches (20 calls verified) | PASS |
-| Studionet Live Run | Chain 61999 (`0xf0F92FEC3D4f32EFa5CF1e907A693390E5D5bf5a`) | Epoch 1 refund release + Epoch 2 full win settlement & withdrawals | PASS |
+| ABI + View-Key Parity | `python scripts/verify_frontend_abi_parity.py` | 0 mismatches (20 calls, 95 view keys, BigInt guard) | PASS |
+| Studionet Live Run (R2) | Chain 61999 (`0x7944C0168f98F2ebe8729666072b919310b94Cd7`) | 9/9 `FINALIZED`, `ok=True`, Epoch 1 OPEN (`COLLECTING_SUBSCRIPTIONS`, `sentinel_synced=True`) | PASS |
+| Studionet Full Settlement | Chain 61999 (`0xf0F92FEC3D4f32EFa5CF1e907A693390E5D5bf5a`) | 48 txs, Epoch 2 win settlement, `native_custody=0` | PASS |

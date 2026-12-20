@@ -3,13 +3,23 @@ import type { Band } from "../config";
 
 export const GEN_DECIMALS = 18;
 
-export function wei(value: string | bigint | number | undefined): bigint {
+export function wei(value: string | bigint | number | undefined | null): bigint {
   if (value === undefined || value === null || value === "") return 0n;
+  if (typeof value === "number") {
+    if (!Number.isFinite(value) || value < 0) return 0n;
+    return BigInt(Math.floor(value));
+  }
   try {
     return BigInt(value);
   } catch {
     return 0n;
   }
+}
+
+export function safeWholeGen(value: number | string | undefined | null): bigint {
+  const n = typeof value === "number" ? value : Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 0n;
+  return BigInt(Math.floor(n));
 }
 
 export function formatGen(value: string | bigint, digits = 3): string {

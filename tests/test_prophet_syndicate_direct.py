@@ -1094,6 +1094,7 @@ def test_86_sentinel_multiple_rounds_selected_correctly(direct_vm, syndicate, di
     eco.rounds["2"] = {
         "round_id": "2", "market_id": "17", "status": "SETTLED",
         "quantized_source_authenticity_bps": 10000, "ensemble_probability_bps": 2000,
+        "quantized_brier_accuracy_bps": 10000,
         "agents": [{"address": "0x" + "2" * 40, "fabricated": False, "source_bps": 9000}],
     }
     st = routed(direct_vm, syndicate, eco, direct_alice, 2 * GEN, round_id="2")
@@ -1280,3 +1281,83 @@ def test_102_non_depositor_and_proposer_cannot_withdraw_other_holder_funds(direc
             syndicate.withdraw_entitled_pgt(UNIT)
         with pytest.raises(Exception, match="insufficient idle principal"):
             syndicate.withdraw_principal_pgt("JUNIOR", UNIT)
+
+
+# ----------------------------------------------------------------------
+# 11. Strict Missing/Null Field Coercion Tests (6 tests)
+# ----------------------------------------------------------------------
+
+
+def test_103_sentinel_missing_or_null_auth_prob_fails_closed(direct_vm, syndicate, direct_alice):
+    for bad_val in (None, "", True, False, "bad"):
+        eco = install_eco()
+        eco.rounds["1"]["quantized_source_authenticity_bps"] = bad_val
+        opened(direct_vm, syndicate, direct_alice) if bad_val is None else None
+        with pytest.raises(Exception, match="EVIDENCE_UNAVAILABLE_FAIL_CLOSED"):
+            syndicate.sync_sentinel_signal("1", "1")
+    eco = install_eco()
+    del eco.rounds["1"]["ensemble_probability_bps"]
+    with pytest.raises(Exception, match="EVIDENCE_UNAVAILABLE_FAIL_CLOSED"):
+        syndicate.sync_sentinel_signal("1", "1")
+
+
+def test_104_sentinel_missing_brier_key_or_bad_type_fails_closed(direct_vm, syndicate, direct_alice):
+    eco = install_eco()
+    # Omitting quantized_brier_accuracy_bps key must fail closed
+    eco.rounds["1"].pop("quantized_brier_accuracy_bps", None)
+    opened(direct_vm, syndicate, direct_alice)
+    with pytest.raises(Exception, match="EVIDENCE_UNAVAILABLE_FAIL_CLOSED"):
+        syndicate.sync_sentinel_signal("1", "1")
+    # Bad types must also fail closed
+    for bad_brier in ("", True, False, "nan"):
+        eco.rounds["1"]["quantized_brier_accuracy_bps"] = bad_brier
+        with pytest.raises(Exception, match="EVIDENCE_UNAVAILABLE_FAIL_CLOSED"):
+            syndicate.sync_sentinel_signal("1", "1")
+    # Null on already SETTLED round must fail closed
+    eco.rounds["1"]["status"] = "SETTLED"
+    eco.rounds["1"]["quantized_brier_accuracy_bps"] = None
+    with pytest.raises(Exception, match="EVIDENCE_UNAVAILABLE_FAIL_CLOSED"):
+        syndicate.sync_sentinel_signal("1", "1")
+
+
+def test_105_sentinel_missing_agent_source_bps_or_fabricated_fails_closed(direct_vm, syndicate, direct_alice):
+    eco = install_eco()
+    del eco.rounds["1"]["agents"][0]["source_bps"]
+    opened(direct_vm, syndicate, direct_alice)
+    with pytest.raises(Exception, match="EVIDENCE_UNAVAILABLE_FAIL_CLOSED"):
+        syndicate.sync_sentinel_signal("1", "1")
+    eco = install_eco()
+    del eco.rounds["1"]["agents"][0]["fabricated"]
+    with pytest.raises(Exception, match="EVIDENCE_UNAVAILABLE_FAIL_CLOSED"):
+        syndicate.sync_sentinel_signal("1", "1")
+
+
+def test_106_consensus_missing_vol_or_tail_fails_closed_before_routing(direct_vm, syndicate, direct_alice):
+    eco = install_eco()
+    funded(direct_vm, syndicate, direct_alice, 2 * GEN)
+    syndicate.sync_sentinel_signal("1", "1")
+    mock_feeds(direct_vm, '{"chart": {"result": [{"meta": {"symbol": "^VIX"}}]}}', DEEP_BOOK)
+    at(direct_vm, T_CLOSE)
+    with pytest.raises(Exception, match="EVIDENCE_UNAVAILABLE_FAIL_CLOSED"):
+        syndicate.execute_epoch_routing("1")
+
+
+def test_107_grid_missing_payout_or_shares_field_fails_closed(direct_vm, syndicate, direct_alice):
+    eco = install_eco()
+    routed(direct_vm, syndicate, eco, direct_alice, 2 * GEN)
+    eco.resolve_market("17", "YES", 15000)
+    eco.markets["17"]["yes_payout_bps"] = None
+    with pytest.raises(Exception, match="EVIDENCE_UNAVAILABLE_FAIL_CLOSED"):
+        syndicate.initiate_grid_claim("1")
+
+
+def test_108_explicit_numeric_zero_brier_halts_safely_without_error(direct_vm, syndicate, direct_alice):
+    eco = install_eco()
+    eco.rounds["1"]["ensemble_probability_bps"] = 9000
+    eco.rounds["1"]["quantized_source_authenticity_bps"] = 9500
+    eco.rounds["1"]["quantized_brier_accuracy_bps"] = 0
+    st = routed(direct_vm, syndicate, eco, direct_alice, 2 * GEN)
+    assert st["routed_side"] == "NONE"
+    assert st["routing_mode"] == "SENTINEL_DEFENSIVE_HOLD"
+    assert int(st["derived_active_deployment_amount"]) == 0
+    assert st["status"] == "REFUNDABLE_ZERO_UTILIZATION"

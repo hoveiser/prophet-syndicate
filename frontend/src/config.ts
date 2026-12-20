@@ -1,6 +1,6 @@
 export const CONTRACT_ADDRESS: `0x${string}` =
   (import.meta.env.VITE_CONTRACT_ADDRESS as `0x${string}` | undefined) ??
-  "0xf0F92FEC3D4f32EFa5CF1e907A693390E5D5bf5a";
+  "0x7944C0168f98F2ebe8729666072b919310b94Cd7";
 
 export const RPC_URL = "https://studio.genlayer.com/api";
 export const CHAIN_ID = 61999;
@@ -12,7 +12,7 @@ export const PROPHET_SENTINEL_ADDRESS = "0x3BD364D41fCa43c4a3D533eCb445C58316Cf4
 export const LINKED_PROPHET_GRID_ADDRESS = PROPHET_GRID_ADDRESS;
 export const LINKED_PROPHET_GRID_URL = "https://github.com/hoveiser/prophet-grid";
 export const RUNNER_PIN = "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6";
-export const RELEASE_TAG = "milestone-v1-v04";
+export const RELEASE_TAG = "milestone-v1-v04-r2";
 
 export const GEN = 1_000_000_000_000_000_000n;
 export const FULL_SCALE_BPS = 10_000n;

@@ -6,16 +6,16 @@ Liquidity providers deposit capital partitioned cleanly between Domain A (`PGT`,
 
 | | |
 |---|---|
-| Deployed intelligent contract (Studionet, chain 61999) | `0xf0F92FEC3D4f32EFa5CF1e907A693390E5D5bf5a` |
-| Tag | `milestone-v1-v04` |
-| Explorer | <https://explorer-studio.genlayer.com/address/0xf0F92FEC3D4f32EFa5CF1e907A693390E5D5bf5a> |
+| Deployed intelligent contract (Studionet, chain 61999) | `0x7944C0168f98F2ebe8729666072b919310b94Cd7` (open Epoch 1 live for Steward testing) |
+| Tag | `milestone-v1-v04-r2` |
+| Explorer | <https://explorer-studio.genlayer.com/address/0x7944C0168f98F2ebe8729666072b919310b94Cd7> |
 | Live desk & login-free analytics | <https://hoveiser.github.io/prophet-syndicate/> |
 | Linked ecosystem modules | ProphetSentinel `0x3BD364D41fCa43c4a3D533eCb445C58316Cf4e17`, ProphetGrid `0x31C53838fF49168128D772625e34d3D2F7e11116` |
-| Previous commit / contract | `e9d744c` (`0x47Bf505568DF6f9A51574Fc8b7e119c9e85c9599`) |
+| Previous commit / contract | `4f2bf03` (`0xf0F92FEC3D4f32EFa5CF1e907A693390E5D5bf5a`, full Epoch 2 settlement) |
 | Contract source | `contracts/prophet_syndicate.py`, pinned runner `py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6` |
 | Frontend SDK | `genlayer-js@2.2.1` with `estimateTransactionFees` support and no hand-typed ABI overrides |
-| Tests & parity | 102 direct mode tests (`pytest`), `genvm-lint check` clean (0 errors), frontend ABI parity clean |
-| Evidence & reviews | `evidence/studionet_deployment.json`, `docs/adversarial-review.md`, `docs/deployment.md` |
+| Tests & parity | 108 direct mode tests (`pytest`), ABI + view-key parity clean (20 calls, 95 view keys, BigInt guard) |
+| Evidence & reviews | `evidence/studionet_r2_live.json`, `evidence/studionet_deployment.json`, `docs/adversarial-review.md` |
 
 ## Steward Defect Remediations (Milestone v1, GenVM v0.4)
 

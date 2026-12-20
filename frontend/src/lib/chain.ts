@@ -62,7 +62,13 @@ export async function readJson<T>(client: TerminalClient, functionName: string, 
 
 export async function readScalar(client: TerminalClient, functionName: string, args: unknown[] = []): Promise<bigint> {
   const raw = await client.readContract({ address: CONTRACT_ADDRESS, functionName, args: args as never[] });
-  return typeof raw === "bigint" ? raw : BigInt(String(raw));
+  if (typeof raw === "bigint") return raw;
+  if (raw === undefined || raw === null || raw === "") return 0n;
+  try {
+    return BigInt(String(raw));
+  } catch {
+    return 0n;
+  }
 }
 
 export interface TxOutcome {
