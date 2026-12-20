@@ -71,7 +71,7 @@ BOND = 10 ** 16
 DEEP = 10 ** 6
 SHALLOW = 10 ** 9
 DEF_GRID = "0x31c53838ff49168128d772625e34d3d2f7e11116"
-DEF_SENT = "0x3a4ba933601c6dad4b69ad5ca6a18e19e0cfc468"
+DEF_SENT = "0x3bd364d41fca43c4a3d533ecb445c58316cf4e17"
 
 MACRO_JSON = json.dumps({"chart": {"result": [{"meta": {"symbol": "^VIX", "regularMarketPrice": 18.53}}]}})
 DEPTH_JSON = json.dumps(

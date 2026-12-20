@@ -89,8 +89,10 @@ export function CrossEcosystemSignalBridge({ summary, activeEpoch, busy, onAct }
                 <span className="mono text-white">{activeEpoch?.routing_mode || "AWAITING SYNC"}</span>
               </div>
               <div className="flex justify-between">
-                <span className="text-mute">Direction / Sizing:</span>
-                <span className="mono text-senior">{routedSide} / {Number(activeEpoch?.allocation_bps || "0") / 100}%</span>
+                <span className="text-mute">Direction / Split (Sr/Jr):</span>
+                <span className="mono text-senior">
+                  {routedSide} / {Number(activeEpoch?.senior_allocation_bps || "0") / 100}% Sr · {Number(activeEpoch?.junior_allocation_bps || "0") / 100}% Jr
+                </span>
               </div>
               <div className="flex justify-between">
                 <span className="text-mute">Unrouted Reserve:</span>

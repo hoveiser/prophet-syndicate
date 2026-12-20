@@ -1,5 +1,5 @@
 # { "Depends": "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6" }
-"""ProphetSyndicate Milestone v2: Sentinel-driven 3-contract ecosystem router."""
+"""ProphetSyndicate Milestone v1 (GenVM v0.4): Sentinel-driven 3-contract router and holder-bound settlement."""
 import json
 from dataclasses import dataclass
 from datetime import datetime
@@ -9,10 +9,12 @@ PIN = "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6"
 EE, EX, EL = "[EXPECTED] ", "[EXTERNAL] ", "[LLM_ERROR] "
 FAIL_CLOSED = EX + "EVIDENCE_UNAVAILABLE_FAIL_CLOSED"
 DEF_GRID = "0x31C53838fF49168128D772625e34d3D2F7e11116"
-DEF_SENT = "0x3a4Ba933601c6DAd4B69ad5Ca6a18e19e0cfC468"
+DEF_SENT = "0x3BD364D41fCa43c4a3D533eCb445C58316Cf4e17"
 DEF_MACRO = "https://query1.finance.yahoo.com/v8/finance/chart/%5EVIX"
 DEF_DEPTH = "https://raw.githubusercontent.com/hoveiser/prophet-grid/main/evidence/studionet_deployment.json"
 FEE_BPS, BPS = 25, 10000
+MIN_SENTINEL_CONF_BPS = 5000
+MAX_SENTINEL_AGE_SECONDS = 86400
 B_HI, B_BAL, B_DEF, B_FRZ = "HIGH_CONVICTION_DEPLOYMENT", "BALANCED_HEDGE_ALLOCATION", "DEFENSIVE_COLLATERAL_BUFFER", "CORRELATION_FREEZE_WITHDRAWAL"
 TS, TJ = "SENIOR", "JUNIOR"
 S_OP, S_FIN, S_CH, S_SET, S_ZU, S_RF, S_RL = "SUBSCRIPTION_OPEN", "FINALIZED", "CHALLENGED", "SETTLED", "REFUNDABLE_ZERO_UTILIZATION", "PRINCIPAL_REFUND_CLAIMABLE", "PRINCIPAL_RELEASED"
@@ -27,9 +29,9 @@ MAX_EP, MAX_CH = 64, 2
 V_KEYS = tuple("regularMarketPrice iv30 volatility close price last".split())
 D_KEYS, Y_KEYS, N_KEYS = tuple("total_pot open_interest liquidity depth".split()), tuple("yes_pool yes_shares bid_depth".split()), tuple("no_pool no_shares ask_depth".split())
 S_AUD_OK = ("AUDITED", "EXECUTION_PENDING", "OUTCOME_PENDING", "DISPUTE_WINDOW", "SETTLED")
-E_FIELDS = tuple("epoch_id market_id status proposed_by subscription_close_epoch rebalance_challenge_deadline_epoch rebalance_timeout_epoch routing_band routing_mode routed_side allocation_bps vol_regime_bps quantized_volatility_baseline_bps quantized_tail_risk_bps derived_active_deployment_amount derived_senior_reserve_buffer unrouted_senior_pgt unrouted_junior_pgt derived_senior_yield_bps derived_junior_yield_bps senior_commit_wei junior_commit_wei settled_senior_pgt settled_junior_pgt challenge_count sentinel_round_id sentinel_authenticity_bps sentinel_calibrated_prob_bps sentinel_verified_count sentinel_synced grid_position_deployed grid_position_reconciled grid_reconciled_pgt".split())
-P_FIELDS = tuple("epoch_id market_id routed_side pgt_deployed pre_trade_grid_pgt_balance claim_initiated pre_claim_grid_pgt_balance verified_grid_return_pgt reconciled claim_mode".split())
-PRINCIPLE = "Exact 100% agreement on dual-source verification, 250 bps quantized prints, routing_mode, routed_side, allocation_bps, and derived PGT splits."
+E_FIELDS = tuple("epoch_id market_id status proposed_by subscription_close_epoch rebalance_challenge_deadline_epoch rebalance_timeout_epoch routing_band routing_mode routed_side allocation_bps senior_allocation_bps junior_allocation_bps vol_regime_bps quantized_volatility_baseline_bps quantized_tail_risk_bps derived_active_deployment_amount derived_senior_reserve_buffer unrouted_senior_pgt unrouted_junior_pgt derived_senior_yield_bps derived_junior_yield_bps senior_commit_wei junior_commit_wei settled_senior_pgt settled_junior_pgt challenge_count sentinel_round_id sentinel_authenticity_bps sentinel_calibrated_prob_bps sentinel_brier_bps sentinel_verified_count sentinel_synced_at sentinel_synced grid_position_deployed grid_position_reconciled grid_reconciled_pgt".split())
+P_FIELDS = tuple("epoch_id market_id routed_side pgt_deployed senior_routed_pgt junior_routed_pgt allocation_bps senior_allocation_bps junior_allocation_bps sentinel_round_id sentinel_authenticity_bps sentinel_calibrated_prob_bps sentinel_brier_bps pre_trade_grid_pgt_balance claim_initiated pre_claim_grid_pgt_balance expected_payout_cap verified_grid_return_pgt reconciled claim_mode".split())
+PRINCIPLE = "Exact 100% agreement on dual-source verification, 250 bps quantized prints, routing_mode, routed_side, allocation_bps, senior/junior tranche splits, and derived PGT splits."
 R_BND, R_LIM, R_BSY, R_CAP, R_MIS, R_CLS, RPX = "bond below required amount", "bound outside floor or ceiling", "epoch already in flight", "tranche cap or size exceeded", "epoch does not exist", "no subscription window open", "[SOFT-FAIL] "
 
 
@@ -83,13 +85,18 @@ def _addr(v) -> Address:
 def _ah(v) -> str: return "0x" + bytes(_addr(v).as_bytes).hex()
 
 
-def _clean(raw, lim: int = 9000) -> str:
+def _clean_text(raw, lim: int = 6000) -> str:
+ s = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw or "")
+ return " ".join("".join(" " if ord(c) < 32 or ord(c) == 127 or c in "<>{}" else c for c in s.replace("</", "< /")).split())[:lim]
+
+
+def _clean_json_str(raw, lim: int = 6000) -> str:
  s = raw.decode("utf-8", "replace") if isinstance(raw, bytes) else str(raw or "")
  return " ".join("".join(" " if ord(c) < 32 or ord(c) == 127 or c in "<>" else c for c in s.replace("</", "< /")).split())[:lim]
 
 
 def _url(raw, lbl: str) -> str:
- t = _clean(raw, 400)
+ t = _clean_text(raw, 400)
  b = t[8:] if t.startswith("https://") else ""
  h = b.split("/")[0].split("?")[0]
  _req(len(b) >= 5 and not any(c in b for c in ("@", "#", " ", chr(92))), lbl + " must be plain https URL")
@@ -116,7 +123,7 @@ def _render(u: str) -> str:
  try: raw = gl.nondet.web.render(u, mode="text")
  except gl.vm.UserError: raise
  except Exception as exc: _fail(FAIL_CLOSED + ": " + str(exc)[:40])
- t = _clean(raw)
+ t = _clean_json_str(raw, 6000)
  if len(t) < 32: _fail(FAIL_CLOSED + ": too little readable text")
  return t
 
@@ -141,27 +148,39 @@ def _tail_bps(d: str, ref: int) -> int:
  return t
 
 
-def _compute_routing_plan(sentinel_auth_bps: int, sentinel_prob_bps: int, vol_regime_bps: int, senior_pool: int, junior_pool: int) -> dict:
+def _compute_routing_plan(sentinel_auth_bps: int, sentinel_prob_bps: int, vol_regime_bps: int, senior_pool: int, junior_pool: int, sentinel_brier_bps: int = -1) -> dict:
  vol = _clamp(_snap(vol_regime_bps), 0, BPS)
  band = B_HI if vol <= 2000 else B_BAL if vol <= 5000 else B_DEF if vol <= 7500 else B_FRZ
  vcap, syb, sbc, jyb = B_PRM[band]
  auth, prob = _clamp(sentinel_auth_bps, 0, BPS), _clamp(sentinel_prob_bps, 0, BPS)
- if auth < 5000 or (4500 < prob < 5500) or vcap == 0:
-  side, mode, alloc = "NONE", "SENTINEL_DEFENSIVE_HOLD", 0
+ brier = auth if sentinel_brier_bps < 0 else _clamp(sentinel_brier_bps, 0, BPS)
+ eff_conf = min(auth, brier)
+ if eff_conf < MIN_SENTINEL_CONF_BPS or (4500 < prob < 5500) or vcap == 0:
+  side, mode, junior_alloc, senior_alloc = "NONE", "SENTINEL_DEFENSIVE_HOLD", 0, 0
  else:
   side = "YES" if prob >= 5500 else "NO"
   conv = abs(prob - 5000) * 2
-  alloc = (min(vcap, (conv * auth) // BPS) // 250) * 250
-  if alloc <= 0: side, mode, alloc = "NONE", "SENTINEL_DEFENSIVE_HOLD", 0
-  else: mode = "SENTINEL_ACTIVE_" + side
- sr, jr = senior_pool * alloc // BPS, junior_pool * alloc // BPS
+  raw_alloc = (conv * eff_conf) // BPS
+  junior_alloc = (min(vcap, raw_alloc) // 250) * 250
+  senior_cap = (vcap // 2 // 250) * 250
+  senior_alloc = (min(senior_cap, (raw_alloc * eff_conf) // (2 * BPS)) // 250) * 250
+  if junior_alloc <= 0 and senior_alloc <= 0:
+   side, mode, junior_alloc, senior_alloc = "NONE", "SENTINEL_DEFENSIVE_HOLD", 0, 0
+  else:
+   mode = "SENTINEL_ACTIVE_" + side
+ sr = senior_pool * senior_alloc // BPS
+ jr = junior_pool * junior_alloc // BPS
+ tot_pool = senior_pool + junior_pool
+ eff_alloc = ((sr + jr) * BPS // tot_pool) if tot_pool > 0 and (sr + jr) > 0 else junior_alloc
  return {
-  "vol_regime_bps": vol, "allocation_band": B_FRZ if alloc == 0 else band, "routing_mode": mode, "routed_side": side,
-  "allocation_bps": alloc, "senior_routed_pgt": sr, "junior_routed_pgt": jr, "total_routed_pgt": sr + jr,
+  "vol_regime_bps": vol, "allocation_band": B_FRZ if (junior_alloc == 0 and senior_alloc == 0) else band,
+  "routing_mode": mode, "routed_side": side,
+  "allocation_bps": eff_alloc, "senior_allocation_bps": senior_alloc, "junior_allocation_bps": junior_alloc,
+  "senior_routed_pgt": sr, "junior_routed_pgt": jr, "total_routed_pgt": sr + jr,
   "unrouted_senior_pgt": senior_pool - sr, "unrouted_junior_pgt": junior_pool - jr,
-  "senior_allocation_ratio_bps": BPS - alloc, "junior_allocation_ratio_bps": alloc,
-  "derived_senior_yield_bps": min(syb + min(sbc, vol // 4), 7500) if alloc > 0 else 0,
-  "derived_junior_yield_bps": min(jyb + max(0, vol // 8), 7500) if alloc > 0 else 0,
+  "senior_allocation_ratio_bps": BPS - senior_alloc, "junior_allocation_ratio_bps": junior_alloc,
+  "derived_senior_yield_bps": min(syb + min(sbc, vol // 4), 7500) if (sr + jr) > 0 else 0,
+  "derived_junior_yield_bps": min(jyb + max(0, vol // 8), 7500) if (sr + jr) > 0 else 0,
  }
 
 
@@ -182,19 +201,26 @@ class EpochRecord:
  senior_commit_wei: u256 = u256(0); junior_commit_wei: u256 = u256(0); unrouted_senior_pgt: u256 = u256(0); unrouted_junior_pgt: u256 = u256(0)
  settled_senior_pgt: u256 = u256(0); settled_junior_pgt: u256 = u256(0); us_pgt: u256 = u256(0); uj_pgt: u256 = u256(0)
  us_st: u256 = u256(0); uj_st: u256 = u256(0)
- routing_band: str = ""; routing_mode: str = ""; routed_side: str = ""; allocation_bps: u256 = u256(0); vol_regime_bps: u256 = u256(0)
+ routing_band: str = ""; routing_mode: str = ""; routed_side: str = ""; allocation_bps: u256 = u256(0)
+ senior_allocation_bps: u256 = u256(0); junior_allocation_bps: u256 = u256(0); vol_regime_bps: u256 = u256(0)
  quantized_volatility_baseline_bps: u256 = u256(0); quantized_tail_risk_bps: u256 = u256(0)
  derived_active_deployment_amount: u256 = u256(0); derived_senior_reserve_buffer: u256 = u256(0)
  derived_senior_yield_bps: u256 = u256(0); derived_junior_yield_bps: u256 = u256(0); challenge_count: u256 = u256(0)
- sentinel_round_id: str = ""; sentinel_authenticity_bps: u256 = u256(0); sentinel_calibrated_prob_bps: u256 = u256(0); sentinel_verified_count: u256 = u256(0)
+ sentinel_round_id: str = ""; sentinel_authenticity_bps: u256 = u256(0); sentinel_calibrated_prob_bps: u256 = u256(0)
+ sentinel_brier_bps: u256 = u256(0); sentinel_verified_count: u256 = u256(0); sentinel_synced_at: u256 = u256(0)
  sentinel_synced: bool = False; grid_position_deployed: bool = False; grid_position_reconciled: bool = False; grid_reconciled_pgt: u256 = u256(0)
 
 
 @allow_storage
 @dataclass
 class GridPositionRecord:
- epoch_id: str; market_id: str; routed_side: str; pgt_deployed: u256; pre_trade_grid_pgt_balance: u256
- claim_initiated: bool = False; pre_claim_grid_pgt_balance: u256 = u256(0); verified_grid_return_pgt: u256 = u256(0); reconciled: bool = False; claim_mode: str = ""
+ epoch_id: str; market_id: str; routed_side: str; pgt_deployed: u256
+ senior_routed_pgt: u256; junior_routed_pgt: u256
+ allocation_bps: u256; senior_allocation_bps: u256; junior_allocation_bps: u256
+ sentinel_round_id: str; sentinel_authenticity_bps: u256; sentinel_calibrated_prob_bps: u256; sentinel_brier_bps: u256
+ pre_trade_grid_pgt_balance: u256
+ claim_initiated: bool = False; pre_claim_grid_pgt_balance: u256 = u256(0); expected_payout_cap: u256 = u256(0)
+ verified_grid_return_pgt: u256 = u256(0); reconciled: bool = False; claim_mode: str = ""
 
 
 @gl.evm.contract_interface
@@ -209,7 +235,7 @@ class ProphetSyndicate(gl.Contract):
  senior_principal: TreeMap[Address, u256]; junior_principal: TreeMap[Address, u256]; senior_principal_total: u256; junior_principal_total: u256
  entitled_pgt_balances: TreeMap[Address, u256]; entitled_pgt_total: u256
  epoch_holder_senior: TreeMap[str, u256]; epoch_holder_junior: TreeMap[str, u256]; epoch_holder_settled: TreeMap[str, bool]; epoch_locked_pgt_total: u256
- reconciled_epoch_keys: TreeMap[str, bool]; cumulative_pgt_reconciled: u256; cumulative_pgt_withdrawn: u256
+ reconciled_epoch_keys: TreeMap[str, bool]; cumulative_pgt_reconciled: u256; cumulative_pgt_withdrawn: u256; expected_grid_pgt_balance: u256
  native_custody_balance: u256; native_emitted_to_grid: u256; refundable_balances: TreeMap[Address, u256]; refundable_total: u256
  bond_custody: TreeMap[Address, u256]; bond_total: u256; syndicate_yield_pool_wei: u256; last_payable_rejection: TreeMap[Address, str]
  lp_index: DynArray[str]; epochs: TreeMap[str, EpochRecord]; positions: TreeMap[str, GridPositionRecord]; epoch_ids: DynArray[str]
@@ -326,7 +352,7 @@ class ProphetSyndicate(gl.Contract):
  def propose_routing_epoch_payable(self, depth_reference_units: u256, market_id: str = "17") -> str:
   s, v, bnd = gl.message.sender_address, _u(gl.message.value), _u(self.routing_bond_wei)
   if v < bnd: return self._sf(s, v, R_BND)
-  dep, mid = _jnum(depth_reference_units), str(market_id or "").strip()
+  dep, mid = _jnum(depth_reference_units), _clean_text(market_id, 32).strip()
   if dep < MIN_DEP or dep > MAX_DEP: return self._sf(s, v, R_LIM)
   if not mid.isdigit() or not 1 <= len(mid) <= 20: return self._sf(s, v, "invalid market id")
   if len(self.epoch_ids) >= MAX_EP or self._in_flight() is not None: return self._sf(s, v, R_BSY)
@@ -341,7 +367,7 @@ class ProphetSyndicate(gl.Contract):
   s, v = gl.message.sender_address, _u(gl.message.value)
   if tranche not in (TS, TJ): return self._sf(s, v, "bad tranche")
   if v < MIN_SUB or v > MAX_SUB: return self._sf(s, v, R_LIM)
-  self._lp(s); self._idle(s, tranche, v); self._as("native_emitted_to_grid", v)
+  self._lp(s); self._idle(s, tranche, v); self._as("native_emitted_to_grid", v); self._as("expected_grid_pgt_balance", v)
   self._grid().emit(value=u256(v), on="finalized").fund_pgt_vault_payable()
   self.last_payable_rejection[s] = ""
   return json.dumps({"accepted": True, "tranche": tranche, "deposited_pgt": str(v)})
@@ -354,7 +380,8 @@ class ProphetSyndicate(gl.Contract):
   if v < MIN_SUB or v > MAX_SUB or (_u(r.senior_commit_wei) if tr == TS else _u(r.junior_commit_wei)) + v > _u(self.tranche_epoch_cap_wei):
    return self._sf(s, v, R_CAP)
   fee = v * FEE_BPS // BPS; net = v - fee
-  self._lock(s, r, tr, net); self._as("native_custody_balance", fee); self._as("syndicate_yield_pool_wei", fee); self._as("native_emitted_to_grid", net)
+  self._lock(s, r, tr, net); self._as("native_custody_balance", fee); self._as("syndicate_yield_pool_wei", fee)
+  self._as("native_emitted_to_grid", net); self._as("expected_grid_pgt_balance", net)
   self._grid().emit(value=u256(net), on="finalized").fund_pgt_vault_payable()
   self.last_payable_rejection[s] = ""
   return tr + ":" + str(net) + ":" + str(fee)
@@ -385,25 +412,33 @@ class ProphetSyndicate(gl.Contract):
   self.epochs[str(_u(r.epoch_id))] = r; self.last_payable_rejection[s] = ""
   return str(_u(r.epoch_id)) + ":" + r.status + ":" + str(bnd)
 
+ def _read_sentinel_round(self, rk: str, expected_mid: str) -> tuple:
+  res = gl.get_contract_at(_addr(self.prophet_sentinel_address)).view().get_round(rk)
+  if isinstance(res, str): res = json.loads(_clean_json_str(res, 6000))
+  _req(isinstance(res, dict) and str(res.get("status", "")) in S_AUD_OK, "sentinel round not audited")
+  _req(str(res.get("market_id", "")).strip() == str(expected_mid), "sentinel market_id mismatch")
+  ver = sum(1 for a in (res.get("agents") or []) if isinstance(a, dict) and not bool(a.get("fabricated", False)) and _jnum(a.get("source_bps", 0)) >= 7000)
+  _req(ver > 0, "zero verified forecasters")
+  auth, prob = _jnum(res.get("quantized_source_authenticity_bps")), _jnum(res.get("ensemble_probability_bps"))
+  _req(0 <= auth <= BPS and 0 <= prob <= BPS, "sentinel metrics out of range")
+  raw_brier = res.get("quantized_brier_accuracy_bps")
+  brier = auth if raw_brier is None else _jnum(raw_brier)
+  _req(0 <= brier <= BPS, "sentinel brier out of range")
+  return auth, prob, brier, ver
+
  @gl.public.write
  def sync_sentinel_signal(self, epoch_id: str, sentinel_round_id: str) -> str:
   r = self._req_ep(epoch_id)
   eid = str(_u(r.epoch_id))
   _req(r.status in (S_OP, S_CH) and not r.grid_position_deployed, "epoch not syncable")
-  rk = str(sentinel_round_id or "").strip()
+  rk = _clean_text(sentinel_round_id, 64).strip()
   _req(bool(rk), "sentinel_round_id required")
-  res = gl.get_contract_at(_addr(self.prophet_sentinel_address)).view().get_round(rk)
-  if isinstance(res, str): res = json.loads(res)
-  _req(isinstance(res, dict) and str(res.get("status", "")) in S_AUD_OK, "sentinel round not audited")
-  _req(str(res.get("market_id", "")).strip() == str(r.market_id), "sentinel market_id mismatch")
-  ver = sum(1 for a in (res.get("agents") or []) if isinstance(a, dict) and not bool(a.get("fabricated", False)) and _jnum(a.get("source_bps", 0)) >= 7000)
-  _req(ver > 0, "zero verified forecasters")
-  auth, prob = _jnum(res.get("quantized_source_authenticity_bps")), _jnum(res.get("ensemble_probability_bps"))
-  _req(0 <= auth <= BPS and 0 <= prob <= BPS, "sentinel metrics out of range")
+  auth, prob, brier, ver = self._read_sentinel_round(rk, r.market_id)
+  now = self._now()
   r.sentinel_round_id, r.sentinel_authenticity_bps, r.sentinel_calibrated_prob_bps = rk, u256(auth), u256(prob)
-  r.sentinel_verified_count, r.sentinel_synced = u256(ver), True
+  r.sentinel_brier_bps, r.sentinel_verified_count, r.sentinel_synced_at, r.sentinel_synced = u256(brier), u256(ver), u256(now), True
   self.sent_probe, self.epochs[eid] = "SYNCED_ROUND_" + rk, r
-  return json.dumps({"epoch_id": eid, "sentinel_round_id": rk, "market_id": r.market_id, "authenticity_bps": str(auth), "calibrated_prob_bps": str(prob), "verified_count": str(ver)})
+  return json.dumps({"epoch_id": eid, "sentinel_round_id": rk, "market_id": r.market_id, "authenticity_bps": str(auth), "calibrated_prob_bps": str(prob), "brier_bps": str(brier), "verified_count": str(ver)})
 
  @gl.public.write
  def execute_epoch_routing(self, epoch_id: str) -> str:
@@ -411,38 +446,57 @@ class ProphetSyndicate(gl.Contract):
   eid = str(_u(r.epoch_id))
   _req(self._phase(r) == P_AUD, "routing runs only after close before timeout")
   _req(r.sentinel_synced, "sentinel signal not synced")
+  now = self._now()
+  max_age = max(1800, _u(self.to_win) // 2)
+  _req(now - _u(r.sentinel_synced_at) <= max_age, "sentinel signal stale")
+  sa, sb, sbr, ver = self._read_sentinel_round(r.sentinel_round_id, r.market_id)
+  r.sentinel_authenticity_bps, r.sentinel_calibrated_prob_bps, r.sentinel_brier_bps, r.sentinel_verified_count = u256(sa), u256(sb), u256(sbr), u256(ver)
   sp, jp = _u(r.senior_commit_wei), _u(r.junior_commit_wei)
   _req(sp + jp > 0, "no committed liquidity")
-  mu, du, dr, sa, sb = self.macro_feed_url, self.market_depth_url, _u(r.depth_reference_units), _u(r.sentinel_authenticity_bps), _u(r.sentinel_calibrated_prob_bps)
+  mu, du, dr = self.macro_feed_url, self.market_depth_url, _u(r.depth_reference_units)
 
   def lfn():
    v, t = _vol_bps(_render(mu)), _tail_bps(_render(du), dr)
-   return {"evidence_verification_status": "VERIFIED_DUAL_SOURCE", "primary_source_verified": True, "secondary_source_verified": True, "quantized_vol_bps": v, "quantized_tail_risk_bps": t, **_compute_routing_plan(sa, sb, max(v, t), sp, jp)}
+   return {"evidence_verification_status": "VERIFIED_DUAL_SOURCE", "primary_source_verified": True, "secondary_source_verified": True, "quantized_vol_bps": v, "quantized_tail_risk_bps": t, **_compute_routing_plan(sa, sb, max(v, t), sp, jp, sbr)}
 
   c = gl.eq_principle.prompt_comparative(lfn, PRINCIPLE)
   _req(isinstance(c, dict), "consensus not object", EL)
   if c.get("evidence_verification_status") != "VERIFIED_DUAL_SOURCE" or not c.get("primary_source_verified") or not c.get("secondary_source_verified"):
    _fail(FAIL_CLOSED)
   v, t = _jnum(c.get("quantized_vol_bps")), _jnum(c.get("quantized_tail_risk_bps"))
-  pl = _compute_routing_plan(sa, sb, max(v, t), sp, jp)
+  pl = _compute_routing_plan(sa, sb, max(v, t), sp, jp, sbr)
   mod = {"evidence_verification_status": "VERIFIED_DUAL_SOURCE", "primary_source_verified": True, "secondary_source_verified": True, "quantized_vol_bps": v, "quantized_tail_risk_bps": t, **pl}
   for k in mod: _req(str(c.get(k)) == str(mod.get(k)), "consensus mismatch on " + k)
   tot = pl["total_routed_pgt"]
   _req(tot + pl["unrouted_senior_pgt"] + pl["unrouted_junior_pgt"] == sp + jp, "liquidity conservation failed")
-  now, ch, ep = self._now(), _u(self.ch_win), self.positions.get(eid)
+  ch, ep = _u(self.ch_win), self.positions.get(eid)
   if tot > 0 and ep is None:
    g = self._grid()
-   mk = json.loads(_clean(g.view().get_market(r.market_id), 8000))
+   mk = json.loads(_clean_json_str(g.view().get_market(r.market_id), 6000))
    _req(str(mk.get("status", "")) == "OPEN" and bool(mk.get("can_trade", False)), "ProphetGrid market not open")
    pb = _u(g.view().token_balance_of(self._shx()))
    _req(pb >= tot, "insufficient Grid PGT balance")
    g.emit(on="finalized").buy_outcome_shares(str(r.market_id), str(pl["routed_side"]), u256(tot))
-   self.positions[eid] = GridPositionRecord(eid, r.market_id, str(pl["routed_side"]), u256(tot), u256(pb))
+   self._as("expected_grid_pgt_balance", -tot)
+   self.positions[eid] = GridPositionRecord(
+    eid, r.market_id, str(pl["routed_side"]), u256(tot),
+    u256(pl["senior_routed_pgt"]), u256(pl["junior_routed_pgt"]),
+    u256(pl["allocation_bps"]), u256(pl["senior_allocation_bps"]), u256(pl["junior_allocation_bps"]),
+    r.sentinel_round_id, u256(sa), u256(sb), u256(sbr), u256(pb),
+   )
    r.grid_position_deployed, self.grid_probe = True, "ACTIVE_POS_" + str(r.market_id)
   elif ep is None:
-   self.positions[eid] = GridPositionRecord(eid, r.market_id, "NONE", u256(0), u256(0), True, u256(0), u256(0), True, "HOLD")
+   self.positions[eid] = GridPositionRecord(
+    eid, r.market_id, "NONE", u256(0),
+    u256(0), u256(0),
+    u256(0), u256(0), u256(0),
+    r.sentinel_round_id, u256(sa), u256(sb), u256(sbr), u256(0),
+    True, u256(0), u256(0), u256(0), True, "HOLD",
+   )
 
-  r.routing_band, r.routing_mode, r.routed_side, r.allocation_bps, r.vol_regime_bps = pl["allocation_band"], pl["routing_mode"], pl["routed_side"], u256(pl["allocation_bps"]), u256(pl["vol_regime_bps"])
+  r.routing_band, r.routing_mode, r.routed_side = pl["allocation_band"], pl["routing_mode"], pl["routed_side"]
+  r.allocation_bps, r.senior_allocation_bps, r.junior_allocation_bps = u256(pl["allocation_bps"]), u256(pl["senior_allocation_bps"]), u256(pl["junior_allocation_bps"])
+  r.vol_regime_bps = u256(pl["vol_regime_bps"])
   r.quantized_volatility_baseline_bps, r.quantized_tail_risk_bps = u256(v), u256(t)
   r.derived_active_deployment_amount, r.derived_senior_reserve_buffer = u256(tot), u256(pl["unrouted_senior_pgt"] + pl["unrouted_junior_pgt"])
   r.unrouted_senior_pgt, r.unrouted_junior_pgt = u256(pl["unrouted_senior_pgt"]), u256(pl["unrouted_junior_pgt"])
@@ -459,10 +513,10 @@ class ProphetSyndicate(gl.Contract):
 
  def _mkt_state(self, mid: str) -> tuple:
   g = self._grid()
-  mk = json.loads(_clean(g.view().get_market(mid), 8000))
+  mk = json.loads(_clean_json_str(g.view().get_market(mid), 6000))
   ip, ir = _term(mk)
   _req(ip or ir, "ProphetGrid market unresolved")
-  pv = json.loads(_clean(g.view().preview_payout(mid, self._shx()), 4000))
+  pv = json.loads(_clean_json_str(g.view().preview_payout(mid, self._shx()), 4000))
   return g, mk, pv, ip, ir
 
  @gl.public.write
@@ -473,15 +527,22 @@ class ProphetSyndicate(gl.Contract):
   _req(r.status == S_FIN and pos is not None and _u(pos.pgt_deployed) > 0, "no active finalized Grid position")
   _req(not pos.claim_initiated and not pos.reconciled, "claim already initiated")
   g, mk, pv, ip, ir = self._mkt_state(pos.market_id)
-  pc = _u(g.view().token_balance_of(self._shx()))
+  pc = max(_u(g.view().token_balance_of(self._shx())), _u(self.expected_grid_pgt_balance))
+  exp_cap = 0
   if ir:
    g.emit(on="finalized").claim_refund(pos.market_id); pos.claim_mode = "REFUND"
+   exp_cap = _u(pos.pgt_deployed)
   else:
    sb = _u(mk.get("yes_payout_bps" if pos.routed_side == "YES" else "no_payout_bps", 0))
-   if sb > 0 and _u(pv.get("estimated_payout", 0)) > 0:
+   est = _u(pv.get("estimated_payout", 0))
+   if sb > 0 and est > 0:
     g.emit(on="finalized").claim_market_winnings(pos.market_id); pos.claim_mode = "PAYOUT"
-   else: pos.claim_mode = "LOSS"
-  pos.claim_initiated, pos.pre_claim_grid_pgt_balance = True, u256(pc)
+    mkt_cap = _u(mk.get("yes_budget" if pos.routed_side == "YES" else "no_budget", 0)) or _u(mk.get("pot", 0))
+    exp_cap = min(est, mkt_cap) if mkt_cap > 0 else est
+   else:
+    pos.claim_mode = "LOSS"
+    exp_cap = 0
+  pos.claim_initiated, pos.pre_claim_grid_pgt_balance, pos.expected_payout_cap = True, u256(pc), u256(exp_cap)
   self.positions[eid] = pos
   return json.dumps(_rdict(pos, P_FIELDS))
 
@@ -501,12 +562,15 @@ class ProphetSyndicate(gl.Contract):
   else:
    _req(_u(pv.get("yes_shares", 0)) + _u(pv.get("no_shares", 0)) == 0, "Grid claim shares still uncleared")
    _req(dl > 0, "observed Grid return delta is 0")
-   cap = _u(pos.pgt_deployed) if pos.claim_mode == "REFUND" else (_u(mk.get("yes_budget" if pos.routed_side == "YES" else "no_budget", 0)) or _u(mk.get("pot", 0)))
+   cap = _u(pos.expected_payout_cap)
+   if cap == 0:
+    cap = _u(pos.pgt_deployed) if pos.claim_mode == "REFUND" else (_u(mk.get("yes_budget" if pos.routed_side == "YES" else "no_budget", 0)) or _u(mk.get("pot", 0)))
    ver = min(dl, cap) if cap > 0 else dl
 
   pos.verified_grid_return_pgt, pos.reconciled = u256(ver), True
   self.positions[eid], self.reconciled_epoch_keys[eid] = pos, True
   self._as("cumulative_pgt_reconciled", ver)
+  self._as("expected_grid_pgt_balance", ver)
   sp, jp = _u(r.senior_commit_wei), _u(r.junior_commit_wei)
   ts = _u(r.unrouted_senior_pgt) + _u(r.unrouted_junior_pgt) + ver
   if ts <= sp: so, jo = ts, 0
@@ -554,6 +618,7 @@ class ProphetSyndicate(gl.Contract):
   g = self._grid()
   _req(_u(g.view().token_balance_of(self._shx())) >= amt, "insufficient Grid PGT liquidity")
   self._as("cumulative_pgt_withdrawn", amt)
+  self._as("expected_grid_pgt_balance", -amt)
   g.emit(on="finalized").transfer_tokens(_ah(to), u256(amt))
 
  @gl.public.write
@@ -622,7 +687,7 @@ class ProphetSyndicate(gl.Contract):
  @gl.public.view
  def preview_routing_plan(self, epoch_id: str, vol_regime_bps: u256) -> str:
   r = self._req_ep(epoch_id)
-  return json.dumps(_compute_routing_plan(_u(r.sentinel_authenticity_bps), _u(r.sentinel_calibrated_prob_bps), _u(vol_regime_bps), _u(r.senior_commit_wei), _u(r.junior_commit_wei)))
+  return json.dumps(_compute_routing_plan(_u(r.sentinel_authenticity_bps), _u(r.sentinel_calibrated_prob_bps), _u(vol_regime_bps), _u(r.senior_commit_wei), _u(r.junior_commit_wei), _u(r.sentinel_brier_bps) if r.sentinel_synced else -1))
 
  @gl.public.view
  def get_epoch_grid_position(self, epoch_id: str) -> str:
@@ -642,11 +707,15 @@ class ProphetSyndicate(gl.Contract):
  @gl.public.view
  def get_custody_accounting_summary(self) -> str:
   cl, bn, pl, nc = _u(self.refundable_total), _u(self.bond_total), _u(self.syndicate_yield_pool_wei), _u(self.native_custody_balance)
-  rows, upgt = [], 0
+  rows, upgt, routed_cnt, rec_cnt = [], 0, 0, 0
   for k in self.epoch_ids:
    r = self.epochs.get(k)
    if r:
     rows.append(self._ep_json(r))
     if r.status in (S_SET, S_ZU): upgt += _u(r.us_pgt) + _u(r.uj_pgt)
-  chk = {"native_custody_partition_exact": cl + bn + pl == nc, "zero_stranded_residue": cl + bn + pl == nc, "pgt_domain_isolated": True}
-  return json.dumps({"ok": all(chk.values()), "checks": chk, "clock_epoch": str(self._now()), "epochs": rows, "native_custody_balance": str(nc), "native_emitted_to_grid": str(_u(self.native_emitted_to_grid)), "partition": {"claimable_wei": str(cl), "locked_bond_wei": str(bn), "yield_pool_wei": str(pl)}, "pgt_accounting": {"idle_senior_pgt": str(_u(self.senior_principal_total)), "idle_junior_pgt": str(_u(self.junior_principal_total)), "epoch_locked_pgt": str(_u(self.epoch_locked_pgt_total)), "epoch_unclaimed_settled_pgt": str(upgt), "entitled_pgt_total": str(_u(self.entitled_pgt_total)), "cumulative_pgt_reconciled": str(_u(self.cumulative_pgt_reconciled)), "cumulative_pgt_withdrawn": str(_u(self.cumulative_pgt_withdrawn))}, "epoch_count": str(len(self.epoch_ids)), "prophet_grid_address": self.prophet_grid_address, "prophet_sentinel_address": self.prophet_sentinel_address, "linked_prophet_grid_address": self.prophet_grid_address, "linked_probe_status": self.grid_probe, "sentinel_probe_status": self.sent_probe, "macro_feed_url": self.macro_feed_url, "market_depth_url": self.market_depth_url, "runner_pin": PIN, "principle": PRINCIPLE, "limits": {"tranche_epoch_cap_wei": str(_u(self.tranche_epoch_cap_wei)), "routing_bond_wei": str(_u(self.routing_bond_wei)), "challenge_bond_wei": str(_u(2 * self.routing_bond_wei)), "entry_fee_bps": str(FEE_BPS), "min_subscription_wei": str(MIN_SUB), "subscription_seconds": str(_u(self.sub_win)), "challenge_seconds": str(_u(self.ch_win)), "audit_timeout_seconds": str(_u(self.to_win))}})
+    if r.grid_position_deployed: routed_cnt += 1
+    if r.grid_position_reconciled: rec_cnt += 1
+  pgt_liab = _u(self.senior_principal_total) + _u(self.junior_principal_total) + _u(self.epoch_locked_pgt_total) + upgt + _u(self.entitled_pgt_total)
+  chk = {"native_custody_partition_exact": cl + bn + pl == nc, "zero_stranded_residue": cl + bn + pl == nc, "pgt_domain_isolated": _u(self.expected_grid_pgt_balance) >= 0 and pgt_liab >= 0}
+  lps = [h for h in self.lp_index]
+  return json.dumps({"ok": all(chk.values()), "checks": chk, "clock_epoch": str(self._now()), "epochs": rows, "native_custody_balance": str(nc), "native_emitted_to_grid": str(_u(self.native_emitted_to_grid)), "partition": {"claimable_wei": str(cl), "locked_bond_wei": str(bn), "yield_pool_wei": str(pl)}, "pgt_accounting": {"idle_senior_pgt": str(_u(self.senior_principal_total)), "idle_junior_pgt": str(_u(self.junior_principal_total)), "epoch_locked_pgt": str(_u(self.epoch_locked_pgt_total)), "epoch_unclaimed_settled_pgt": str(upgt), "entitled_pgt_total": str(_u(self.entitled_pgt_total)), "cumulative_pgt_reconciled": str(_u(self.cumulative_pgt_reconciled)), "cumulative_pgt_withdrawn": str(_u(self.cumulative_pgt_withdrawn)), "expected_grid_pgt_balance": str(_u(self.expected_grid_pgt_balance))}, "telemetry": {"unique_depositors": str(len(lps)), "depositor_addresses": lps, "total_epochs": str(len(self.epoch_ids)), "routed_positions_count": str(routed_cnt), "reconciled_epochs_count": str(rec_cnt)}, "epoch_count": str(len(self.epoch_ids)), "prophet_grid_address": self.prophet_grid_address, "prophet_sentinel_address": self.prophet_sentinel_address, "linked_prophet_grid_address": self.prophet_grid_address, "linked_probe_status": self.grid_probe, "sentinel_probe_status": self.sent_probe, "macro_feed_url": self.macro_feed_url, "market_depth_url": self.market_depth_url, "runner_pin": PIN, "principle": PRINCIPLE, "limits": {"tranche_epoch_cap_wei": str(_u(self.tranche_epoch_cap_wei)), "routing_bond_wei": str(_u(self.routing_bond_wei)), "challenge_bond_wei": str(_u(2 * self.routing_bond_wei)), "entry_fee_bps": str(FEE_BPS), "min_subscription_wei": str(MIN_SUB), "subscription_seconds": str(_u(self.sub_win)), "challenge_seconds": str(_u(self.ch_win)), "audit_timeout_seconds": str(_u(self.to_win))}})

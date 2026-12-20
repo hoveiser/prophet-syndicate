@@ -91,11 +91,29 @@ export async function send(
   args: unknown[] = [],
   valueWei: bigint = 0n,
 ): Promise<TxOutcome> {
+  let fees: { distribution?: unknown; feeValue?: bigint } | undefined;
+  try {
+    const estimate = await client.estimateTransactionFees({
+      leaderTimeunitsAllocation: 125n,
+      validatorTimeunitsAllocation: 250n,
+      executionBudgetPerRound: 786_500n,
+      totalMessageFees: 0n,
+      appealRounds: 1n,
+      rotations: [1n, 1n],
+    });
+    if (estimate?.feeValue !== undefined) {
+      fees = { distribution: estimate.distribution, feeValue: estimate.feeValue };
+    }
+  } catch {
+    fees = undefined;
+  }
+
   const hash = (await client.writeContract({
     address: CONTRACT_ADDRESS,
     functionName,
     args: args as never[],
     value: valueWei,
+    ...(fees ? { fees: fees as never } : {}),
   })) as unknown as HashArg;
   const receipt = (await client.waitForTransactionReceipt({ hash, interval: 3000, retries: 160 })) as unknown as Record<
     string,

@@ -291,16 +291,17 @@ def test_25_sync_sentinel_stores_authenticity_prob_and_count(direct_vm, syndicat
 
 def test_26_high_prob_and_auth_routes_yes(direct_vm, syndicate, direct_alice, direct_bob):
     eco = install_eco()
-    # prob=7500 -> conviction=5000, auth=9000 -> raw=4500 -> 4500 bps (250-grid)
+    # prob=7500 -> conviction=5000, auth=9000 -> junior=4500 bps, senior=2000 bps (half-cap * eff_conf)
     eco.rounds["1"]["ensemble_probability_bps"] = 7500
     eco.rounds["1"]["quantized_source_authenticity_bps"] = 9000
     st = routed(direct_vm, syndicate, eco, direct_alice, 6 * GEN, 3 * GEN, direct_bob)
     assert st["routed_side"] == "YES"
     assert st["routing_mode"] == "SENTINEL_ACTIVE_YES"
-    assert int(st["allocation_bps"]) == 4500
+    assert int(st["junior_allocation_bps"]) == 4500
+    assert int(st["senior_allocation_bps"]) == 2000
     sp = int(st["senior_commit_wei"])
     jp = int(st["junior_commit_wei"])
-    exp_s = sp * 4500 // 10000
+    exp_s = sp * 2000 // 10000
     exp_j = jp * 4500 // 10000
     assert int(st["derived_active_deployment_amount"]) == exp_s + exp_j
     assert int(st["unrouted_senior_pgt"]) == sp - exp_s
@@ -309,13 +310,14 @@ def test_26_high_prob_and_auth_routes_yes(direct_vm, syndicate, direct_alice, di
 
 def test_27_low_prob_and_auth_routes_no(direct_vm, syndicate, direct_alice, direct_bob):
     eco = install_eco()
-    # prob=2500 -> NO, conviction=5000, auth=9000 -> 4500 bps
+    # prob=2500 -> NO, conviction=5000, auth=9000 -> junior=4500 bps, senior=2000 bps
     eco.rounds["1"]["ensemble_probability_bps"] = 2500
     eco.rounds["1"]["quantized_source_authenticity_bps"] = 9000
     st = routed(direct_vm, syndicate, eco, direct_alice, 4 * GEN, 2 * GEN, direct_bob)
     assert st["routed_side"] == "NO"
     assert st["routing_mode"] == "SENTINEL_ACTIVE_NO"
-    assert int(st["allocation_bps"]) == 4500
+    assert int(st["junior_allocation_bps"]) == 4500
+    assert int(st["senior_allocation_bps"]) == 2000
 
 
 def test_28_extreme_prob_8000_vs_2000_caps_at_vol_regime(direct_vm, syndicate, direct_alice):
@@ -323,8 +325,9 @@ def test_28_extreme_prob_8000_vs_2000_caps_at_vol_regime(direct_vm, syndicate, d
     eco.rounds["1"]["ensemble_probability_bps"] = 9500
     eco.rounds["1"]["quantized_source_authenticity_bps"] = 10000
     st = routed(direct_vm, syndicate, eco, direct_alice, 2 * GEN, 0, vol="18.53", book=DEEP_BOOK)
-    # vol_regime_bps = 1750 <= 2000 -> vol_cap = 8000; conviction=9000 -> capped at 8000
-    assert int(st["allocation_bps"]) == 8000
+    # vol_regime_bps = 1750 <= 2000 -> vol_cap = 8000; junior=8000, senior=4000
+    assert int(st["junior_allocation_bps"]) == 8000
+    assert int(st["senior_allocation_bps"]) == 4000
     assert st["routing_band"] == "HIGH_CONVICTION_DEPLOYMENT"
 
 
@@ -372,9 +375,10 @@ def test_32_vol_spike_tightens_allocation_cap(direct_vm, syndicate, direct_alice
     eco = install_eco()
     eco.rounds["1"]["ensemble_probability_bps"] = 9000
     eco.rounds["1"]["quantized_source_authenticity_bps"] = 10000
-    # VIX=60 -> vol=6000 -> DEFENSIVE_COLLATERAL_BUFFER -> cap=2000 bps
+    # VIX=60 -> vol=6000 -> DEFENSIVE_COLLATERAL_BUFFER -> junior cap=2000 bps, senior cap=1000 bps
     st = routed(direct_vm, syndicate, eco, direct_alice, 2 * GEN, vol="60.0", book=DEEP_BOOK)
-    assert int(st["allocation_bps"]) == 2000
+    assert int(st["junior_allocation_bps"]) == 2000
+    assert int(st["senior_allocation_bps"]) == 1000
     assert st["routing_band"] == "DEFENSIVE_COLLATERAL_BUFFER"
 
 
@@ -1197,3 +1201,82 @@ def test_96_summary_clock_matches_transaction_datetime(direct_vm, syndicate):
     at(direct_vm, "2026-11-01T12:34:56Z")
     s = payload(syndicate.get_custody_accounting_summary())
     assert int(s["clock_epoch"]) > 0
+
+
+# ----------------------------------------------------------------------
+# 10. Steward Defect Remediation Adversarial Tests (6 tests)
+# ----------------------------------------------------------------------
+
+
+def test_97_sentinel_brier_below_threshold_halts_routing(direct_vm, syndicate, direct_alice):
+    eco = install_eco()
+    eco.rounds["1"]["ensemble_probability_bps"] = 9000
+    eco.rounds["1"]["quantized_source_authenticity_bps"] = 9500
+    eco.rounds["1"]["quantized_brier_accuracy_bps"] = 4000
+    st = routed(direct_vm, syndicate, eco, direct_alice, 2 * GEN)
+    assert st["routed_side"] == "NONE"
+    assert st["routing_mode"] == "SENTINEL_DEFENSIVE_HOLD"
+    assert int(st["derived_active_deployment_amount"]) == 0
+    assert st["status"] == "REFUNDABLE_ZERO_UTILIZATION"
+
+
+def test_98_stale_sentinel_signal_fails_closed_at_routing(direct_vm, direct_deploy, direct_alice):
+    c = direct_deploy("contracts/prophet_syndicate.py", "", "", "", 40 * GEN, BOND, 600, 900, 7200)
+    eco = install_eco()
+    funded(direct_vm, c, direct_alice, 2 * GEN)
+    at(direct_vm, T0)
+    c.sync_sentinel_signal("1", "1")
+    mock_feeds(direct_vm, macro("18.53"), DEEP_BOOK)
+    at(direct_vm, "2026-11-01T13:10:00Z")
+    with pytest.raises(Exception, match="sentinel signal stale"):
+        c.execute_epoch_routing("1")
+
+
+def test_99_position_records_sentinel_snapshot_and_tranche_split(direct_vm, syndicate, direct_alice, direct_bob):
+    eco = install_eco()
+    eco.rounds["1"]["ensemble_probability_bps"] = 8500
+    eco.rounds["1"]["quantized_source_authenticity_bps"] = 9000
+    eco.rounds["1"]["quantized_brier_accuracy_bps"] = 8500
+    routed(direct_vm, syndicate, eco, direct_alice, 4 * GEN, 2 * GEN, direct_bob)
+    pos = payload(syndicate.get_epoch_grid_position("1"))
+    assert pos["sentinel_round_id"] == "1"
+    assert int(pos["sentinel_authenticity_bps"]) == 9000
+    assert int(pos["sentinel_calibrated_prob_bps"]) == 8500
+    assert int(pos["sentinel_brier_bps"]) == 8500
+    assert int(pos["junior_allocation_bps"]) > int(pos["senior_allocation_bps"])
+    assert int(pos["senior_routed_pgt"]) + int(pos["junior_routed_pgt"]) == int(pos["pgt_deployed"])
+
+
+def test_100_unsolicited_pgt_dust_cannot_spoof_loss_or_payout_reconciliation(direct_vm, syndicate, direct_alice, direct_bob):
+    eco = install_eco()
+    routed(direct_vm, syndicate, eco, direct_alice, 2 * GEN, 2 * GEN, direct_bob)
+    eco.resolve_market("17", "NO", 15000)
+    syndicate.initiate_grid_claim("1")
+    eco.inject_unsolicited_pgt(eco.caller_hex(), 5 * GEN)
+    rec = payload(syndicate.reconcile_grid_settlement("1"))
+    assert int(rec["verified_grid_return_pgt"]) == 0
+
+
+def test_101_reconcile_before_grid_resolution_fails_closed(direct_vm, syndicate, direct_alice):
+    eco = install_eco()
+    routed(direct_vm, syndicate, eco, direct_alice, 2 * GEN)
+    with pytest.raises(Exception, match="ProphetGrid market unresolved"):
+        syndicate.initiate_grid_claim("1")
+    with pytest.raises(Exception, match="position not awaiting reconciliation"):
+        syndicate.reconcile_grid_settlement("1")
+
+
+def test_102_non_depositor_and_proposer_cannot_withdraw_other_holder_funds(direct_vm, syndicate, direct_alice, direct_bob, direct_charlie):
+    eco = install_eco()
+    routed(direct_vm, syndicate, eco, direct_alice, 2 * GEN, 2 * GEN, direct_bob)
+    eco.resolve_market("17", "YES", 15000)
+    syndicate.initiate_grid_claim("1")
+    syndicate.reconcile_grid_settlement("1")
+    direct_vm.sender = direct_bob
+    syndicate.claim_epoch_entitlement("1")
+    for attacker in (direct_alice, direct_charlie):
+        direct_vm.sender = attacker
+        with pytest.raises(Exception, match="insufficient entitled PGT"):
+            syndicate.withdraw_entitled_pgt(UNIT)
+        with pytest.raises(Exception, match="insufficient idle principal"):
+            syndicate.withdraw_principal_pgt("JUNIOR", UNIT)

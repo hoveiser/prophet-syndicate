@@ -48,6 +48,8 @@ export interface SentinelRoutingPreview {
   routingMode: string;
   routedSide: "YES" | "NO" | "NONE";
   allocationBps: number;
+  seniorAllocationBps: number;
+  juniorAllocationBps: number;
   seniorRoutedPgt: bigint;
   juniorRoutedPgt: bigint;
   totalRoutedPgt: bigint;
@@ -58,7 +60,7 @@ export interface SentinelRoutingPreview {
 }
 
 /**
- * Exact client mirror of contract _compute_routing_plan(sentinel_auth_bps, sentinel_prob_bps, vol_regime_bps, senior_pool, junior_pool).
+ * Exact client mirror of contract _compute_routing_plan(sentinel_auth_bps, sentinel_prob_bps, vol_regime_bps, senior_pool, junior_pool, sentinel_brier_bps).
  */
 export function computeSentinelRoutingPlan(
   sentinelAuthBps: number,
@@ -66,44 +68,55 @@ export function computeSentinelRoutingPlan(
   volRegimeBps: number,
   seniorPool: bigint,
   juniorPool: bigint,
+  sentinelBrierBps = -1,
 ): SentinelRoutingPreview {
   const vol = Math.max(0, Math.min(10000, Number(snapGrid(BigInt(volRegimeBps)))));
   const band = bandForTail(vol);
   const model = BAND_MODEL[band];
   const auth = Math.max(0, Math.min(10000, Math.floor(sentinelAuthBps)));
   const prob = Math.max(0, Math.min(10000, Math.floor(sentinelProbBps)));
+  const brier = sentinelBrierBps < 0 ? auth : Math.max(0, Math.min(10000, Math.floor(sentinelBrierBps)));
+  const effConf = Math.min(auth, brier);
 
   let routedSide: "YES" | "NO" | "NONE" = "NONE";
   let routingMode = "SENTINEL_DEFENSIVE_HOLD";
-  let alloc = 0;
+  let juniorAlloc = 0;
+  let seniorAlloc = 0;
 
-  if (auth >= 5000 && !(prob > 4500 && prob < 5500) && model.share > 0) {
+  if (effConf >= 5000 && !(prob > 4500 && prob < 5500) && model.share > 0) {
     routedSide = prob >= 5500 ? "YES" : "NO";
     const conv = Math.abs(prob - 5000) * 2;
-    const rawAlloc = Math.min(model.share, Math.floor((conv * auth) / 10000));
-    alloc = Math.floor(rawAlloc / 250) * 250;
-    if (alloc <= 0) {
+    const rawAlloc = Math.floor((conv * effConf) / 10000);
+    juniorAlloc = Math.floor(Math.min(model.share, rawAlloc) / 250) * 250;
+    const seniorCap = Math.floor(Math.floor(model.share / 2) / 250) * 250;
+    seniorAlloc = Math.floor(Math.min(seniorCap, Math.floor((rawAlloc * effConf) / 20000)) / 250) * 250;
+    if (juniorAlloc <= 0 && seniorAlloc <= 0) {
       routedSide = "NONE";
       routingMode = "SENTINEL_DEFENSIVE_HOLD";
-      alloc = 0;
+      juniorAlloc = 0;
+      seniorAlloc = 0;
     } else {
       routingMode = `SENTINEL_ACTIVE_${routedSide}`;
     }
   }
 
-  const seniorRoutedPgt = (seniorPool * BigInt(alloc)) / FULL_SCALE_BPS;
-  const juniorRoutedPgt = (juniorPool * BigInt(alloc)) / FULL_SCALE_BPS;
+  const seniorRoutedPgt = (seniorPool * BigInt(seniorAlloc)) / FULL_SCALE_BPS;
+  const juniorRoutedPgt = (juniorPool * BigInt(juniorAlloc)) / FULL_SCALE_BPS;
   const totalRoutedPgt = seniorRoutedPgt + juniorRoutedPgt;
+  const totalPool = seniorPool + juniorPool;
+  const alloc = totalPool > 0n && totalRoutedPgt > 0n ? Number((totalRoutedPgt * FULL_SCALE_BPS) / totalPool) : juniorAlloc;
   const bonus = Math.min(model.bonusCap, Math.floor(vol / 4));
-  const seniorYieldBps = alloc > 0 ? BigInt(Math.min(7500, model.floor + bonus)) : 0n;
-  const juniorYieldBps = alloc > 0 ? BigInt(Math.min(7500, model.juniorBase + Math.floor(vol / 8))) : 0n;
+  const seniorYieldBps = totalRoutedPgt > 0n ? BigInt(Math.min(7500, model.floor + bonus)) : 0n;
+  const juniorYieldBps = totalRoutedPgt > 0n ? BigInt(Math.min(7500, model.juniorBase + Math.floor(vol / 8))) : 0n;
 
   return {
     volRegimeBps: vol,
-    band: alloc === 0 ? "CORRELATION_FREEZE_WITHDRAWAL" : band,
+    band: juniorAlloc === 0 && seniorAlloc === 0 ? "CORRELATION_FREEZE_WITHDRAWAL" : band,
     routingMode,
     routedSide,
     allocationBps: alloc,
+    seniorAllocationBps: seniorAlloc,
+    juniorAllocationBps: juniorAlloc,
     seniorRoutedPgt,
     juniorRoutedPgt,
     totalRoutedPgt,

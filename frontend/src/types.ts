@@ -3,9 +3,19 @@ export interface GridPositionState {
   market_id?: string;
   routed_side?: string;
   pgt_deployed?: string;
+  senior_routed_pgt?: string;
+  junior_routed_pgt?: string;
+  allocation_bps?: string;
+  senior_allocation_bps?: string;
+  junior_allocation_bps?: string;
+  sentinel_round_id?: string;
+  sentinel_authenticity_bps?: string;
+  sentinel_calibrated_prob_bps?: string;
+  sentinel_brier_bps?: string;
   pre_trade_grid_pgt_balance?: string;
   claim_initiated?: boolean;
   pre_claim_grid_pgt_balance?: string;
+  expected_payout_cap?: string;
   verified_grid_return_pgt?: string;
   reconciled?: boolean;
   claim_mode?: string;
@@ -24,6 +34,8 @@ export interface EpochState {
   routing_mode: string;
   routed_side: string;
   allocation_bps: string;
+  senior_allocation_bps?: string;
+  junior_allocation_bps?: string;
   vol_regime_bps: string;
   quantized_volatility_baseline_bps: string;
   quantized_tail_risk_bps: string;
@@ -41,7 +53,9 @@ export interface EpochState {
   sentinel_round_id: string;
   sentinel_authenticity_bps: string;
   sentinel_calibrated_prob_bps: string;
+  sentinel_brier_bps?: string;
   sentinel_verified_count: string;
+  sentinel_synced_at?: string;
   sentinel_synced: boolean;
   grid_position_deployed: boolean;
   grid_position_reconciled: boolean;
@@ -57,6 +71,15 @@ export interface PgtAccounting {
   entitled_pgt_total: string;
   cumulative_pgt_reconciled: string;
   cumulative_pgt_withdrawn: string;
+  expected_grid_pgt_balance?: string;
+}
+
+export interface PublicTelemetry {
+  unique_depositors: string;
+  depositor_addresses: string[];
+  total_epochs: string;
+  routed_positions_count: string;
+  reconciled_epochs_count: string;
 }
 
 export interface Summary {
@@ -68,6 +91,7 @@ export interface Summary {
   native_emitted_to_grid: string;
   partition: Record<string, string>;
   pgt_accounting: PgtAccounting;
+  telemetry?: PublicTelemetry;
   epoch_count: string;
   prophet_grid_address: string;
   prophet_sentinel_address: string;

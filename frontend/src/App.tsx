@@ -5,6 +5,7 @@ import { shortAddress, wei } from "./lib/model";
 import type { HolderAccounting, Summary } from "./types";
 import { CrossEcosystemSignalBridge } from "./ui/CrossEcosystemSignalBridge";
 import { CustodyLedgerPanel } from "./ui/CustodyLedgerPanel";
+import { PublicTelemetryPanel } from "./ui/PublicTelemetryPanel";
 import { VolatilityStressMatrix } from "./ui/VolatilityStressMatrix";
 import { AuditConsole } from "./ui/AuditConsole";
 import { WalletBar } from "./ui/WalletBar";
@@ -94,7 +95,7 @@ export default function App() {
           <div className="flex items-end gap-4">
             <img src="./logo.png" alt="" className="h-12 w-12 rounded border border-ridge" />
             <div>
-              <div className="text-[10px] uppercase tracking-[0.4em] text-senior">ProphetGrid ecosystem / Milestone v2</div>
+              <div className="text-[10px] uppercase tracking-[0.4em] text-senior">ProphetGrid ecosystem / GenVM v0.4</div>
               <h1 className="font-display text-2xl font-extrabold tracking-tight text-white">
                 ProphetSyndicate<span className="text-senior">.</span>tranche desk
               </h1>
@@ -138,6 +139,8 @@ export default function App() {
             </span>
           ) : null}
         </div>
+
+        <PublicTelemetryPanel summary={summary} />
 
         <div className="mb-5">
           <CrossEcosystemSignalBridge summary={summary} activeEpoch={activeEpoch} busy={busy} onAct={act} />

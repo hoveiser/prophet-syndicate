@@ -51,7 +51,7 @@ AUDIT_TIMEOUT = 300
 DEEP_REFERENCE = 10 ** 6
 
 PROPHET_GRID_ADDRESS = "0x31C53838fF49168128D772625e34d3D2F7e11116"
-PROPHET_SENTINEL_ADDRESS = "0x3a4Ba933601c6DAd4B69ad5Ca6a18e19e0cfC468"
+PROPHET_SENTINEL_ADDRESS = "0x3BD364D41fCa43c4a3D533eCb445C58316Cf4e17"
 RUNNER_PIN = "py-genlayer:1jb45aa8ynh2a9c9xn3b7qqh8sm5q93hwfp7jqmwsfhh8jpz09h6"
 
 TERMINAL_STATUSES = {"FINALIZED", "CANCELED", "UNDETERMINED"}
@@ -614,12 +614,12 @@ class Runner:
                     PROPHET_GRID_ADDRESS,
                     "create_market",
                     args=[
-                        "Does the EIP-4844 blob target sit at or above 2500 basis points of the per-block blob maximum?",
-                        "TECH",
-                        "https://github.com/ethereum/EIPS/blob/master/EIPS/eip-4844.md",
-                        "https://raw.githubusercontent.com/ethereum/EIPS/master/EIPS/eip-4844.md",
-                        "Report the blob target divided by the per-block blob maximum as an integer from 0 to 10000 basis points, so a target of 3 with a maximum of 6 is reported as 5000. Take the numbers only from the documents. Resolve YES when the print is at or above the strike plus the corridor, NO when it is below the strike minus the corridor, and refund when the documents contradict each other.",
-                        2500,
+                        "Does NASA publish official news releases and missions on nasa.gov?",
+                        "CLIMATE",
+                        "https://www.nasa.gov/news/",
+                        "https://www.noaa.gov/weather",
+                        "Resolved strictly according to official NASA public reporting on nasa.gov. Return 10000 if official NASA news releases and missions are published, else 0.",
+                        5000,
                         1000,
                         2100,
                         60,
@@ -676,7 +676,7 @@ class Runner:
                 "eco2:forecaster",
                 PROPHET_SENTINEL_ADDRESS,
                 "register_forecaster_signal_payable",
-                args=[r2_id, 8000, "https://github.com/ethereum/EIPS/blob/master/EIPS/eip-4844.md"],
+                args=[r2_id, 8000, "https://www.nasa.gov/news/"],
                 account=alice,
                 value=10 ** 16,
             )
@@ -714,7 +714,7 @@ class Runner:
         mkt = self.read_json(PROPHET_GRID_ADDRESS, "get_market", [m2_id])
         if mkt["status"] == "OPEN":
             self.wait_until(int(mkt["close_epoch"]), "ProphetGrid Market #2 close")
-            self.write_to("grid2:resolve", PROPHET_GRID_ADDRESS, "resolve_market_via_consensus", [m2_id, "https://github.com/ethereum/EIPS/blob/master/EIPS/eip-4844.md"], account=self.main, attempts=3)
+            self.write_to("grid2:resolve", PROPHET_GRID_ADDRESS, "resolve_market_via_consensus", [m2_id, "https://www.nasa.gov/news/"], account=self.main, attempts=3)
             mkt = self.read_json(PROPHET_GRID_ADDRESS, "get_market", [m2_id])
         if mkt["status"] == "PROVISIONAL":
             self.wait_until(int(mkt["challenge_deadline_epoch"]), "ProphetGrid Market #2 challenge deadline")
@@ -794,7 +794,7 @@ class Runner:
         vault_bal = int(self.w3.eth.get_balance(self.address))
         evidence = {
             "project": "ProphetSyndicate",
-            "milestone": "milestone-v2",
+            "milestone": "milestone-v1-v04",
             "network": "studionet",
             "chain_id": CHAIN_ID,
             "rpc_url": RPC_URL,
